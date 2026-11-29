@@ -22,11 +22,30 @@ pastes, and draws it where it wants.
 | Ctrl+W, Alt+Backspace, Ctrl+Backspace; Alt+D, Ctrl+Delete | A word back; forward |
 | Ctrl+U, Ctrl+K | To the start, or the end, of this line of the message |
 | Ctrl+Z, Ctrl+Y | Undo, a typed word at a time; redo |
+| Shift with Left, Right, Up, Down, Home or End; with Ctrl+Left, Ctrl+Right, Ctrl+Up, Ctrl+Down | Select as the cursor moves; Shift+Up on the first row selects to the message's start, Shift+Down on the last to its end |
+| Ctrl+Shift+Home, Ctrl+Shift+End | Select to the message's start or end |
 
 Every other key comes back `Unhandled` for the app: Esc, Tab, PgUp and PgDn,
 Ctrl+Home and Ctrl+End, Ctrl+C, other Alt keys. An app handles its own keys before
 giving the rest to the box. `Commands` lists the box's commands with their keys, for
 an app's command palette, and `Do` runs one.
+
+## Selecting
+
+A selection runs from where it started to the cursor. Typing, a paste, a new line,
+Backspace, Delete and every deleting key replace or take it, as one change that undo
+puts back. Left and Right without Shift end it at its start or end; any other move
+ends it where the cursor goes. `Draw` and `View` show it in `Styles.Selection` (unset,
+the message reversed), and `View` draws no cursor cell while it shows, since its edge
+is the cursor.
+
+The mouse is the app's to read: `Click` places the cursor and ends a selection,
+`Drag` with the button held selects from the click to a cell (a cell above or below
+the box scrolls it a row), and `SelectWord` and `SelectLine` are a double- and a
+triple-click, the word (or run of spaces, or atom) and the line of the message under
+it. The box has no clipboard: `Selection` is the selected text for the app to copy,
+`Cut` takes it out as one change and gives it back, `SelectAll` and
+`ClearSelection` set it, and `Selecting` says there is one.
 
 ## Using it
 

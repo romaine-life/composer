@@ -34,11 +34,15 @@ func (b *Box) Do(name string) bool {
 func (b *Box) do(name string) Result {
 	switch name {
 	case NewLine:
-		b.save(false, 0)
+		if !b.replaceSelection() {
+			b.save(false, 0)
+		}
 		b.insert("\n")
 	case NextParagraph:
+		b.selecting = false
 		b.nextParagraph()
 	case PreviousParagraph:
+		b.selecting = false
 		b.previousParagraph()
 	case Undo:
 		b.Undo()

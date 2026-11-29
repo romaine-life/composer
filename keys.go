@@ -13,6 +13,7 @@ import (
 // on the first row, and so on) come back Unhandled for the app.
 func (b *Box) Key(k tcell.Key, r rune, mod tcell.ModMask) Result {
 	word := mod&(tcell.ModCtrl|tcell.ModAlt) != 0
+	shift := mod&tcell.ModShift != 0
 	switch k {
 	case tcell.KeyRune:
 		return b.runeKey(r, mod)
@@ -44,37 +45,76 @@ func (b *Box) Key(k tcell.Key, r rune, mod tcell.ModMask) Result {
 	case tcell.KeyCtrlU:
 		b.deleteToStart()
 	case tcell.KeyLeft:
-		if word {
+		switch {
+		case shift && word:
+			b.extend(b.wordLeft)
+		case shift:
+			b.extend(b.left)
+		case b.collapse(false):
+		case word:
 			b.wordLeft()
-		} else {
+		default:
 			b.left()
 		}
 	case tcell.KeyRight:
-		if word {
+		switch {
+		case shift && word:
+			b.extend(b.wordRight)
+		case shift:
+			b.extend(b.right)
+		case b.collapse(true):
+		case word:
 			b.wordRight()
-		} else {
+		default:
 			b.right()
 		}
-	case tcell.KeyUp:
-		if mod&tcell.ModCtrl != 0 {
+	case tcell.KeyUp, tcell.KeyDown:
+		d := 1
+		if k == tcell.KeyUp {
+			d = -1
+		}
+		ctrl := mod&tcell.ModCtrl != 0
+		switch {
+		case shift && ctrl && d < 0:
+			b.extend(b.previousParagraph)
+		case shift && ctrl:
+			b.extend(b.nextParagraph)
+		case shift:
+			b.extendVertical(d)
+		case ctrl && d < 0:
+			b.selecting = false
 			return b.do(PreviousParagraph)
-		}
-		return b.vertical(-1)
-	case tcell.KeyDown:
-		if mod&tcell.ModCtrl != 0 {
+		case ctrl:
+			b.selecting = false
 			return b.do(NextParagraph)
+		default:
+			b.selecting = false
+			return b.vertical(d)
 		}
-		return b.vertical(1)
 	case tcell.KeyHome, tcell.KeyCtrlA:
-		if k == tcell.KeyHome && mod&tcell.ModCtrl != 0 {
+		switch {
+		case k == tcell.KeyHome && mod&tcell.ModCtrl != 0 && shift:
+			b.extend(b.messageStart)
+		case k == tcell.KeyHome && mod&tcell.ModCtrl != 0:
 			return Unhandled
+		case k == tcell.KeyHome && shift:
+			b.extend(b.rowStart)
+		default:
+			b.selecting = false
+			b.rowStart()
 		}
-		b.rowStart()
 	case tcell.KeyEnd, tcell.KeyCtrlE:
-		if k == tcell.KeyEnd && mod&tcell.ModCtrl != 0 {
+		switch {
+		case k == tcell.KeyEnd && mod&tcell.ModCtrl != 0 && shift:
+			b.extend(b.messageEnd)
+		case k == tcell.KeyEnd && mod&tcell.ModCtrl != 0:
 			return Unhandled
+		case k == tcell.KeyEnd && shift:
+			b.extend(b.rowEnd)
+		default:
+			b.selecting = false
+			b.rowEnd()
 		}
-		b.rowEnd()
 	case tcell.KeyCtrlZ:
 		return b.do(Undo)
 	case tcell.KeyCtrlY:
@@ -90,6 +130,10 @@ func (b *Box) Key(k tcell.Key, r rune, mod tcell.ModMask) Result {
 func (b *Box) runeKey(r rune, mod tcell.ModMask) Result {
 	if mod&tcell.ModAlt != 0 {
 		switch r {
+		case 'b', 'f':
+			b.selecting = false
+		}
+		switch r {
 		case 'b':
 			b.wordLeft()
 		case 'f':
@@ -103,6 +147,13 @@ func (b *Box) runeKey(r rune, mod tcell.ModMask) Result {
 	}
 	if mod&tcell.ModCtrl != 0 || !kept(r) {
 		return Unhandled
+	}
+	if b.replaceSelection() {
+		// What is typed in place of a selection is one change with it, and more
+		// typing joins it.
+		b.insert(string(r))
+		b.typing, b.lastTyped = true, r
+		return Handled
 	}
 	b.save(true, r)
 	b.insert(string(r))
@@ -187,6 +238,9 @@ func (b *Box) wordRight() {
 }
 
 func (b *Box) deleteBack() {
+	if b.replaceSelection() {
+		return
+	}
 	switch {
 	case b.pos > 0:
 		b.save(false, 0)
@@ -198,6 +252,9 @@ func (b *Box) deleteBack() {
 }
 
 func (b *Box) deleteForward() {
+	if b.replaceSelection() {
+		return
+	}
 	switch {
 	case b.pos < len(b.paras[b.line]):
 		b.save(false, 0)
@@ -209,6 +266,9 @@ func (b *Box) deleteForward() {
 }
 
 func (b *Box) deleteWordBack() {
+	if b.replaceSelection() {
+		return
+	}
 	if b.pos == 0 {
 		b.deleteBack()
 		return
@@ -218,6 +278,9 @@ func (b *Box) deleteWordBack() {
 }
 
 func (b *Box) deleteWordForward() {
+	if b.replaceSelection() {
+		return
+	}
 	if b.pos == len(b.paras[b.line]) {
 		b.deleteForward()
 		return
@@ -229,6 +292,9 @@ func (b *Box) deleteWordForward() {
 // deleteToEnd deletes to the end of the cursor's line of the message, or at its end
 // joins the next line to it.
 func (b *Box) deleteToEnd() {
+	if b.replaceSelection() {
+		return
+	}
 	if b.pos == len(b.paras[b.line]) {
 		b.deleteForward()
 		return
@@ -239,11 +305,28 @@ func (b *Box) deleteToEnd() {
 
 // deleteToStart deletes from the start of the cursor's line of the message to it.
 func (b *Box) deleteToStart() {
+	if b.replaceSelection() {
+		return
+	}
 	if b.pos == 0 {
 		return
 	}
 	b.save(false, 0)
 	b.remove(b.line, 0, b.line, b.pos)
+}
+
+// extendVertical moves the selection's end a row up or down; past the first or
+// last row, to the message's start or end, as a text field's Shift+Up does.
+func (b *Box) extendVertical(d int) {
+	b.extend(func() {
+		if b.vertical(d) == Unhandled {
+			if d < 0 {
+				b.messageStart()
+			} else {
+				b.messageEnd()
+			}
+		}
+	})
 }
 
 // vertical moves the cursor a row up or down, aiming for the column it started

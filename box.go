@@ -37,6 +37,11 @@ type Box struct {
 	pos   int      // The cursor's byte offset in it, always at a grapheme boundary.
 	goal  int      // The column Up and Down aim for, or -1 to take the cursor's.
 
+	// The selection runs from anchor to the cursor while selecting; an anchor at
+	// the cursor selects nothing.
+	anchor    place
+	selecting bool
+
 	width   int // Columns the box takes on screen.
 	maxRows int // Rows it grows to before it scrolls.
 	top     int // The first row shown.
@@ -99,6 +104,7 @@ func (b *Box) SetValue(s string) {
 	b.line = len(b.paras) - 1
 	b.pos = len(b.paras[b.line])
 	b.goal = -1
+	b.selecting = false
 	b.undo, b.redo, b.typing = nil, nil, false
 	b.top = 0
 	b.reveal()
@@ -110,14 +116,17 @@ func (b *Box) Reset() {
 }
 
 // Insert puts text in at the cursor as one change, as a paste or a picked command
-// does. Line breaks stay; a tab becomes spaces and other control characters are
-// dropped, so nothing typed or pasted can reach the terminal as a command.
+// does, in place of the selection when there is one. Line breaks stay; a tab
+// becomes spaces and other control characters are dropped, so nothing typed or
+// pasted can reach the terminal as a command.
 func (b *Box) Insert(s string) {
 	s = clean(s)
 	if s == "" {
 		return
 	}
-	b.save(false, 0)
+	if !b.replaceSelection() {
+		b.save(false, 0)
+	}
 	b.insert(s)
 }
 
@@ -132,6 +141,7 @@ func (b *Box) Replace(line, start, end int, s string) {
 	end = min(max(start, end), len(p))
 	// Where the removal starts, an atom it cuts into taken whole, as remove does.
 	start = b.snap(p, start)
+	b.selecting = false
 	b.save(false, 0)
 	b.remove(line, start, line, end)
 	b.line, b.pos = line, start
@@ -155,6 +165,7 @@ func (b *Box) Position() (line, offset int) {
 // SetPosition puts the cursor at a line of the message and a byte offset in it,
 // each kept within the message and the offset moved back to a character's start.
 func (b *Box) SetPosition(line, offset int) {
+	b.selecting = false
 	b.line = min(max(0, line), len(b.paras)-1)
 	p := b.paras[b.line]
 	b.pos = min(max(0, offset), len(p))
@@ -165,8 +176,13 @@ func (b *Box) SetPosition(line, offset int) {
 	b.moved()
 }
 
-// MoveToEnd puts the cursor at the end of the message.
+// MoveToEnd puts the cursor at the end of the message, selecting nothing.
 func (b *Box) MoveToEnd() {
+	b.selecting = false
+	b.messageEnd()
+}
+
+func (b *Box) messageEnd() {
 	b.line = len(b.paras) - 1
 	b.pos = len(b.paras[b.line])
 	b.moved()
@@ -232,6 +248,7 @@ func (b *Box) restore(s snapshot) {
 	b.setParas(s.paras)
 	b.line, b.pos = s.line, s.pos
 	b.typing = false
+	b.selecting = false
 	b.changed()
 }
 

@@ -17,6 +17,8 @@ type Styles struct {
 	Cursor      tcell.Style
 	// Atom is how an atom (SetAtoms) is drawn; left unset, as the message is.
 	Atom tcell.Style
+	// Selection is how selected text is drawn; left unset, the message reversed.
+	Selection tcell.Style
 	// Placeholder text, shown while nothing is typed; "" shows none.
 	PlaceholderText string
 }
@@ -49,14 +51,31 @@ func (b *Box) shown(st Styles) [][]cell {
 	if atom == tcell.StyleDefault {
 		atom = st.Text
 	}
+	sel := st.Selection
+	if sel == tcell.StyleDefault {
+		sel = st.Text.Reverse(true)
+	}
 	l := b.laid()
 	for i := range h {
+		r := l.rows[b.top+i]
 		out[i] = slices.Clone(b.placed(l, b.top+i))
+		end := 0
 		for k, c := range out[i] {
-			out[i][k].style = st.Text
-			if c.atom {
+			switch {
+			case b.selectedAt(r.para, r.start+c.off):
+				out[i][k].style = sel
+			case c.atom:
 				out[i][k].style = atom
+			default:
+				out[i][k].style = st.Text
 			}
+			end = c.col + c.width
+		}
+		// A selection that runs on past a line of the message shows its line
+		// break as a cell, so a selected empty line shows too.
+		last := b.top+i+1 == len(l.rows) || l.rows[b.top+i+1].para != r.para
+		if last && end < b.width && b.selectedAt(r.para, r.end) {
+			out[i] = append(out[i], cell{text: " ", col: end, width: 1, style: sel, off: r.end - r.start})
 		}
 	}
 	return out
@@ -121,11 +140,14 @@ func (b *Box) Draw(s Screen, x, y int, st Styles, focused bool) {
 }
 
 // View is the box as text for a view built of strings (Bubble Tea's): Height rows,
-// each Width columns, styled with ANSI escapes, and with focused the cell under
-// the cursor drawn in Styles.Cursor.
+// each Width columns, styled with ANSI escapes, selected text in Styles.Selection,
+// and with focused the cell under the cursor drawn in Styles.Cursor while nothing
+// is selected.
 func (b *Box) View(st Styles, focused bool) string {
 	crow, ccol := -1, -1
-	if focused {
+	// While text is selected its edge is the cursor, so no cell of its own is
+	// drawn for it beside the selection.
+	if focused && !b.selected() {
 		crow, ccol = b.Cursor()
 	}
 	var out strings.Builder
@@ -201,8 +223,15 @@ func color(c tcell.Color, base int) []string {
 	return []string{fmt.Sprint(base + 8), "5", fmt.Sprint(n)}
 }
 
-// Click puts the cursor at a cell of the box as shown, x and y from its top left.
+// Click puts the cursor at a cell of the box as shown, x and y from its top left,
+// selecting nothing; Drag from there selects.
 func (b *Box) Click(x, y int) {
+	b.selecting = false
+	b.place(x, y)
+}
+
+// place puts the cursor at a cell of the box as shown.
+func (b *Box) place(x, y int) {
 	rows := b.rows()
 	i := min(max(0, b.top+y), len(rows)-1)
 	b.line = rows[i].para
