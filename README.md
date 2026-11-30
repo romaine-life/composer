@@ -11,7 +11,7 @@ pastes, and draws it where it wants.
 ## Keys
 
 | Key | Does |
-|---|---|
+| --- | --- |
 | Enter | Returns `Send`; the app sends `Value()` and resets the box |
 | Shift+Enter, Alt+Enter, Ctrl+J | New line (at-terminal sends Shift+Enter as Alt+Enter) |
 | Left, Right; Ctrl or Alt with them, Alt+B, Alt+F | A character; a word |
@@ -54,9 +54,9 @@ box := composer.New(6)   // grows to 6 rows, then scrolls
 box.SetWidth(w)          // columns it takes; text wraps one short, for the cursor
 switch box.Key(ev.Key(), ev.Rune(), ev.Modifiers()) {
 case composer.Send:
-	send(box.Value())
+    send(box.Value())
 case composer.Unhandled:
-	// the app's own key
+    // the app's own key
 }
 box.Insert(pasted)       // a paste, or text a command puts in, as one change
 box.Draw(screen, x, y, styles, true)   // on a tcell screen, its cursor shown
@@ -86,7 +86,7 @@ reaches the terminal as a command or changes how the text around it shows.
 
 ## Testing
 
-```
+```bash
 go vet ./...
 go test -p 4 ./...
 ```
