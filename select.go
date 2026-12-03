@@ -85,8 +85,10 @@ func (b *Box) SelectAll() {
 func (b *Box) deleteSelection() {
 	s, e := b.span()
 	b.selecting = false
+	// remove leaves the cursor where the deletion started: at an atom's start when it
+	// cut into one, which the selection's own start, an offset into the text before,
+	// may be past the end of.
 	b.remove(s.line, s.pos, e.line, e.pos)
-	b.line, b.pos = s.line, b.snap(b.paras[s.line], s.pos)
 }
 
 // replaceSelection is an edit's first step: with text selected it saves the

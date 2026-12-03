@@ -276,9 +276,12 @@ func (b *Box) Redo() bool {
 	return true
 }
 
-// changed follows an edit: the column Up and Down aim for is the cursor's again,
-// and the cursor stays in view.
+// changed follows an edit: the cursor is never left inside an atom (an edit can make
+// one around it: typing its opening bracket, joining two lines, an undo to a cursor
+// saved before the pattern was set), the column Up and Down aim for is the cursor's
+// again, and the cursor stays in view.
 func (b *Box) changed() {
+	b.pos = b.snap(b.paras[b.line], b.pos)
 	b.goal = -1
 	b.reveal()
 }
