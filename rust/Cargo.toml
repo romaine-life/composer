@@ -2,7 +2,20 @@
 name = "composer"
 version = "0.1.0"
 edition = "2024"
-description = "The Rust crate for composer, beside the Go package, which it takes over a part at a time (ATT-52)"
+description = "The message box shared by gvoice-tui and at-claude: text, cursor, wrapping and every editing key, from the Go package beside it (ATT-95, ATT-52)"
 license = "MIT"
 repository = "https://forgejo.romaine.life/romaine-life/composer"
 publish = false
+
+[dependencies]
+# What an atom is: the app's pattern (at-claude's object markers).
+regex = "1"
+# tcell's keys, modifiers and styles.
+tcell-types = { git = "https://forgejo.romaine.life/romaine-life/tcell-types", tag = "v0.1.0" }
+# Widths and break opportunities, as the Go uniseg composer pins (3a370411ca06) gives them.
+uniseg = { git = "https://forgejo.romaine.life/romaine-life/uniseg", tag = "v0.1.1" }
+
+[dev-dependencies]
+# The comparison with Go reads the sessions Go recorded (tests/compare.rs).
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

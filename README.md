@@ -98,3 +98,31 @@ Forgejo is its home; GitHub gets a one-way copy so `go` can fetch it by its
 suites (`fleet.json`): pull requests run vet and tests on Linux and Windows, a merge
 that changes the code takes the next `v0.1.N` tag, and gvoice-tui and at-claude take
 it up through their `go.dependencies`.
+
+## The Rust crate
+
+`rust/` is composer in Rust (ATT-95, part of ATT-52, the conversion of the house's Go to
+Rust), one file per Go file, with the same behaviour; the Go package stays until
+at-claude and gvoice-tui have moved. `MessageBox` is Go's `Box` (a Rust `Box` would hide
+the standard one) and `Outcome` its `Result`; keys, modifiers and styles are tcell's,
+from [tcell-types](https://forgejo.romaine.life/romaine-life/tcell-types); widths and line
+breaks come from the [uniseg](https://forgejo.romaine.life/romaine-life/uniseg) crate.
+The Go tests are carried over in `rust/src/tests/`.
+
+Where it differs from the Go, by design: `replace` given an offset inside a character takes
+it back to the character's start (Go cuts the character's bytes, which a Rust string can't
+hold), and the atom pattern is Rust's regex, whose `\w`, `\d`, `\s` and `\b` are
+Unicode-aware where Go's are ASCII (at-claude's pattern uses none of them).
+
+`compare/` drives the Go package through generated sessions and records every answer and
+the whole drawn screen after each step; `rust/tests/compare.rs` replays them through the
+crate when `COMPOSER_COMPARE` names a recording:
+
+```bash
+cd compare && go run . -n 1000 -out /tmp/cases.jsonl
+COMPOSER_COMPARE=/tmp/cases.jsonl cargo test --test compare -- --nocapture
+```
+
+`go.mod` there builds composer with the uniseg composer pins (3a370411ca06), what
+at-claude and gvoice-tui run, which the Rust crate's uniseg v0.1.1 ports; `go run . -diff
+a b` counts the steps two recordings differ.
