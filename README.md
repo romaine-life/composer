@@ -1,5 +1,9 @@
 # composer
 
+> A library of [ordos](https://forgejo.romaine.life/ordos/ordos): ordos is its first consumer,
+> and what ordos needs decides a change here. Repositories outside ordos use it too, from
+> `forgejo.romaine.life/ordos/composer`; what they need comes second.
+
 The message box shared by Nelson's terminal apps, gvoice-tui and at-claude: one place
 for the text, the cursor, wrapping and every editing key, so a change to how typing
 works reaches both. Work package:
@@ -94,7 +98,7 @@ go test -p 4 ./...
 ## Shipping
 
 Forgejo is its home; GitHub gets a one-way copy so `go` can fetch it by its
-`github.com/romaine-life/composer` name. CI is pipeline-templates' go and release
+`forgejo.romaine.life/ordos/composer` name. CI is pipeline-templates' go and release
 suites (`fleet.json`): pull requests run vet and tests on Linux and Windows, a merge
 that changes the code takes the next `v0.1.N` tag, and gvoice-tui and at-claude take
 it up through their `go.dependencies`.
@@ -105,8 +109,8 @@ it up through their `go.dependencies`.
 Rust), one file per Go file, with the same behaviour; the Go package stays until
 at-claude and gvoice-tui have moved. `MessageBox` is Go's `Box` (a Rust `Box` would hide
 the standard one) and `Outcome` its `Result`; keys, modifiers and styles are tcell's,
-from [tcell-types](https://forgejo.romaine.life/romaine-life/tcell-types); widths and line
-breaks come from the [uniseg](https://forgejo.romaine.life/romaine-life/uniseg) crate.
+from [tcell-types](https://forgejo.romaine.life/ordos/tcell-types); widths and line
+breaks come from the [uniseg](https://forgejo.romaine.life/ordos/uniseg) crate.
 The Go tests are carried over in `rust/src/tests/`.
 
 Where it differs from the Go, by design: `replace` given an offset inside a character takes

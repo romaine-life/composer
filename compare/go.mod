@@ -3,8 +3,8 @@ module composer-compare
 go 1.26.1
 
 require (
+	forgejo.romaine.life/ordos/composer v0.1.7
 	github.com/gdamore/tcell/v2 v2.13.10
-	github.com/romaine-life/composer v0.0.0
 )
 
 require (
@@ -16,4 +16,4 @@ require (
 	golang.org/x/text v0.31.0 // indirect
 )
 
-replace github.com/romaine-life/composer => ../
+replace forgejo.romaine.life/ordos/composer => ../

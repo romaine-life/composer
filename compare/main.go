@@ -26,8 +26,8 @@ import (
 	"regexp"
 	"strings"
 
+	"forgejo.romaine.life/ordos/composer"
 	"github.com/gdamore/tcell/v2"
-	"github.com/romaine-life/composer"
 )
 
 // The atom pattern at-claude sets (internal/objects).

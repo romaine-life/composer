@@ -1,4 +1,4 @@
-module github.com/romaine-life/composer
+module forgejo.romaine.life/ordos/composer
 
 go 1.26.1
 
