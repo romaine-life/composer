@@ -118,16 +118,3 @@ Where it differs from the Go, by design: `replace` given an offset inside a char
 it back to the character's start (Go cuts the character's bytes, which a Rust string can't
 hold), and the atom pattern is Rust's regex, whose `\w`, `\d`, `\s` and `\b` are
 Unicode-aware where Go's are ASCII (at-claude's pattern uses none of them).
-
-`compare/` drives the Go package at v0.1.8 through generated sessions and records every
-answer and the whole drawn screen after each step; `rust/tests/compare.rs` replays them
-through the crate when `COMPOSER_COMPARE` names a recording:
-
-```bash
-cd compare && go run . -n 1000 -out /tmp/cases.jsonl
-COMPOSER_COMPARE=/tmp/cases.jsonl cargo test --test compare -- --nocapture
-```
-
-`go.mod` there builds composer with the uniseg composer pins (3a370411ca06), what
-at-claude and gvoice-tui ran, which the Rust crate's uniseg v0.1.1 ports; `go run . -diff
-a b` counts the steps two recordings differ.
