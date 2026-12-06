@@ -13,7 +13,7 @@ dependencies = [
 
 [[package]]
 name = "composer"
-version = "0.1.0"
+version = "0.1.10"
 dependencies = [
  "regex",
  "serde",
@@ -138,7 +138,7 @@ dependencies = [
 [[package]]
 name = "tcell-types"
 version = "0.1.0"
-source = "git+https://forgejo.romaine.life/ordos/tcell-types?tag=v0.1.0#474081bfb2300378036f566c3061a36f3604bdf4"
+source = "git+https://forgejo.romaine.life/ordos/tcell-types#3338873cdc05c805fbafe031a1c090b86814964c"
 
 [[package]]
 name = "unicode-ident"
@@ -149,7 +149,7 @@ checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 [[package]]
 name = "uniseg"
 version = "0.1.0"
-source = "git+https://forgejo.romaine.life/ordos/uniseg?tag=v0.1.1#1a0d5e21349cf49b11b0b5f92c68a8be704623ba"
+source = "git+https://forgejo.romaine.life/ordos/uniseg#8759ef8013790ee2c58ecabe3b8927d7aafa67e9"
 
 [[package]]
 name = "zmij"
