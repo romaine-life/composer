@@ -9,7 +9,7 @@ for the text, the cursor, wrapping and every editing key, so a change to how typ
 works reaches both. Work package:
 [APPS-67](https://openproject.home.romaine.life/wp/APPS-67).
 
-It is a Go library with no terminal of its own, like fzt: an app passes it keys and
+It is a Rust library with no terminal of its own, like fzt: an app passes it keys and
 pastes, and draws it where it wants.
 
 ## Keys
@@ -53,31 +53,34 @@ it. The box has no clipboard: `Selection` is the selected text for the app to co
 
 ## Using it
 
-```go
-box := composer.New(6)   // grows to 6 rows, then scrolls
-box.SetWidth(w)          // columns it takes; text wraps one short, for the cursor
-switch box.Key(ev.Key(), ev.Rune(), ev.Modifiers()) {
-case composer.Send:
-    send(box.Value())
-case composer.Unhandled:
-    // the app's own key
-}
-box.Insert(pasted)       // a paste, or text a command puts in, as one change
-box.Draw(screen, x, y, styles, true)   // on a tcell screen, its cursor shown
-view := box.View(styles, true)         // or as text for a Bubble Tea view
+```toml
+composer = { git = "https://forgejo.romaine.life/ordos/composer", tag = "<this repo's newest tag>" }
 ```
 
-`Height` is the rows it takes, `Top` the message's first row shown, `Cursor` where
-its cursor is within them, `Click` places the cursor at a cell, `Position` and
-`SetPosition` give and set it as a line of the message and an offset, `Paragraph` is
-the cursor's line, `Replace` puts text in place of part of a line as one change, and
-`SetValue` and `Value` keep a draft.
+```rust
+let mut message = composer::MessageBox::new(6); // grows to 6 rows, then scrolls
+message.set_width(w); // columns it takes; text wraps one short, for the cursor
+match message.key(key, ch, mods) {
+    composer::Outcome::Send => send(message.value()),
+    composer::Outcome::Unhandled => { /* the app's own key */ }
+    composer::Outcome::Handled => {}
+}
+message.insert(&pasted); // a paste, or text a command puts in, as one change
+message.draw(&mut screen, x, y, &styles, true); // on a screen, its cursor shown
+let view = message.view(&styles, true); // or as text
+```
 
-`SetAtoms(pattern)` makes each stretch of text the pattern matches an atom, one unit:
+`height` is the rows it takes, `top` the message's first row shown, `cursor` where
+its cursor is within them, `click` places the cursor at a cell, `position` and
+`set_position` give and set it as a line of the message and an offset, `paragraph` is
+the cursor's line, `replace` puts text in place of part of a line as one change, and
+`set_value` and `value` keep a draft.
+
+`set_atoms(pattern)` makes each stretch of text the pattern matches an atom, one unit:
 the cursor steps over it and never stops inside it, Backspace and Delete take it
 whole, a deletion that would cut into it takes all of it, it wraps whole unless it is
-wider than a row, and it is drawn in `Styles.Atom`. Atoms are the message's text, so
-`Value`, `SetValue`, a paste and undo carry them with nothing else to keep. at-claude
+wider than a row, and it is drawn in `Styles`'s `atom`. Atoms are the message's text, so
+`value`, `set_value`, a paste and undo carry them with nothing else to keep. at-claude
 uses them for the objects picked from its menu
 ([ATC-191](https://openproject.home.romaine.life/wp/ATC-191)).
 
@@ -91,36 +94,34 @@ reaches the terminal as a command or changes how the text around it shows.
 ## Testing
 
 ```bash
-go vet ./...
-go test -p 4 ./...
+cargo test
 ```
+
+The Go package's tests are carried over in `rust/src/tests/`.
 
 ## Shipping
 
-Forgejo is its home; GitHub gets a one-way copy so `go` can fetch it by its
-`forgejo.romaine.life/ordos/composer` name. CI is pipeline-templates' go and release
-suites (`fleet.json`): pull requests run vet and tests on Linux and Windows, a merge
-that changes the code takes the next `v0.1.N` tag, and gvoice-tui and at-claude take
-it up through their `go.dependencies`.
+A library: the `release-module` topic tags each merge that changes the code, and a user takes
+the crate by that tag.
 
-## The Rust crate
+## The conversion from Go
 
-`rust/` is composer in Rust (ATT-95, part of ATT-52, the conversion of the house's Go to
-Rust), one file per Go file, with the same behaviour; the Go package stays until
-at-claude and gvoice-tui have moved. `MessageBox` is Go's `Box` (a Rust `Box` would hide
+`rust/` is composer converted from Go (ATT-95, part of ATT-52, the conversion of the house's
+Go to Rust), one file per Go file, with the same behaviour. The Go package went with
+[ORD-50](https://openproject.home.romaine.life/wp/ORD-50), once no Go program imported it;
+v0.1.8 is the last tag with it. `MessageBox` is Go's `Box` (a Rust `Box` would hide
 the standard one) and `Outcome` its `Result`; keys, modifiers and styles are tcell's,
 from [tcell-types](https://forgejo.romaine.life/ordos/tcell-types); widths and line
 breaks come from the [uniseg](https://forgejo.romaine.life/ordos/uniseg) crate.
-The Go tests are carried over in `rust/src/tests/`.
 
 Where it differs from the Go, by design: `replace` given an offset inside a character takes
 it back to the character's start (Go cuts the character's bytes, which a Rust string can't
 hold), and the atom pattern is Rust's regex, whose `\w`, `\d`, `\s` and `\b` are
 Unicode-aware where Go's are ASCII (at-claude's pattern uses none of them).
 
-`compare/` drives the Go package through generated sessions and records every answer and
-the whole drawn screen after each step; `rust/tests/compare.rs` replays them through the
-crate when `COMPOSER_COMPARE` names a recording:
+`compare/` drives the Go package at v0.1.8 through generated sessions and records every
+answer and the whole drawn screen after each step; `rust/tests/compare.rs` replays them
+through the crate when `COMPOSER_COMPARE` names a recording:
 
 ```bash
 cd compare && go run . -n 1000 -out /tmp/cases.jsonl
@@ -128,5 +129,5 @@ COMPOSER_COMPARE=/tmp/cases.jsonl cargo test --test compare -- --nocapture
 ```
 
 `go.mod` there builds composer with the uniseg composer pins (3a370411ca06), what
-at-claude and gvoice-tui run, which the Rust crate's uniseg v0.1.1 ports; `go run . -diff
+at-claude and gvoice-tui ran, which the Rust crate's uniseg v0.1.1 ports; `go run . -diff
 a b` counts the steps two recordings differ.
