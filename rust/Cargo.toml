@@ -14,8 +14,3 @@ regex = "1"
 tcell-types = { git = "https://forgejo.romaine.life/ix/tcell-types" }
 # Widths and break opportunities, as the Go uniseg composer pins (3a370411ca06) gives them.
 uniseg = { git = "https://forgejo.romaine.life/ix/uniseg" }
-
-[dev-dependencies]
-# The comparison with Go reads the sessions Go recorded (tests/compare.rs).
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
