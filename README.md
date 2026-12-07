@@ -1,8 +1,8 @@
 # composer
 
-> A library of [ordos](https://forgejo.romaine.life/ordos/ordos): ordos is its first consumer,
+> A library of [ordos](https://forgejo.romaine.life/ix/ix): ordos is its first consumer,
 > and what ordos needs decides a change here. Repositories outside ordos use it too, from
-> `forgejo.romaine.life/ordos/composer`; what they need comes second.
+> `forgejo.romaine.life/ix/composer`; what they need comes second.
 
 The message box shared by Nelson's terminal apps, gvoice-tui and at-claude: one place
 for the text, the cursor, wrapping and every editing key, so a change to how typing
@@ -54,7 +54,7 @@ it. The box has no clipboard: `Selection` is the selected text for the app to co
 ## Using it
 
 ```toml
-composer = { git = "https://forgejo.romaine.life/ordos/composer", tag = "<this repo's newest tag>" }
+composer = { git = "https://forgejo.romaine.life/ix/composer", tag = "<this repo's newest tag>" }
 ```
 
 ```rust
@@ -111,8 +111,8 @@ Go to Rust), one file per Go file, with the same behaviour. The Go package went 
 [ORD-50](https://openproject.home.romaine.life/wp/ORD-50), once no Go program imported it;
 v0.1.8 is the last tag with it. `MessageBox` is Go's `Box` (a Rust `Box` would hide
 the standard one) and `Outcome` its `Result`; keys, modifiers and styles are tcell's,
-from [tcell-types](https://forgejo.romaine.life/ordos/tcell-types); widths and line
-breaks come from the [uniseg](https://forgejo.romaine.life/ordos/uniseg) crate.
+from [tcell-types](https://forgejo.romaine.life/ix/tcell-types); widths and line
+breaks come from the [uniseg](https://forgejo.romaine.life/ix/uniseg) crate.
 
 Where it differs from the Go, by design: `replace` given an offset inside a character takes
 it back to the character's start (Go cuts the character's bytes, which a Rust string can't
