@@ -73,7 +73,7 @@ void composer_insert(struct composer_box *b, str s);
 // Puts text in place of bytes start to end of a line of the message, as one change, with the
 // cursor after it: as an app turns a word typed into what was picked for it. The range is kept
 // within the line, and an atom it cuts into goes whole. An offset inside a character is taken back
-// to its start.
+// to its start. s may be the box's own text, such as a slice of composer_paragraph's line.
 void composer_replace(struct composer_box *b, ptrdiff_t line, ptrdiff_t start, ptrdiff_t end, str s);
 
 // The cursor's line of the message, and in *pos the cursor's byte offset in it, for an app that

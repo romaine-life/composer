@@ -232,6 +232,11 @@ static size_t message_clamp(ptrdiff_t v, size_t lo, size_t hi) {
 }
 
 void composer_replace(struct composer_box *b, ptrdiff_t line, ptrdiff_t start, ptrdiff_t end, str s) {
+    // s is cleaned into a copy first: it may be the box's own text (composer_paragraph's line),
+    // which the removal frees.
+    struct buf clean;
+    buf_init(&clean, b->a);
+    composer_clean(s, &clean);
     size_t l = message_clamp(line, 0, b->paras_len - 1);
     str p = composer_para(b, l);
     size_t from = composer_floor_char(p, message_clamp(start, 0, p.len));
@@ -243,9 +248,6 @@ void composer_replace(struct composer_box *b, ptrdiff_t line, ptrdiff_t start, p
     composer_remove(b, l, from, l, to);
     b->line = l;
     b->pos = from;
-    struct buf clean;
-    buf_init(&clean, b->a);
-    composer_clean(s, &clean);
     if (clean.len > 0) {
         composer_insert_clean(b, buf_str(&clean));
     }

@@ -318,3 +318,13 @@ TEST(invalid_utf8_becomes_replacement_characters) {
     COMPOSER_EXPECT_VALUE(b, "a\xef\xbf\xbd\xef\xbf\xbd");
     composer_drop(b);
 }
+
+// The text put in may be the box's own: the line composer_paragraph gives, which the replace frees.
+TEST(replacing_with_the_box_s_own_text) {
+    struct composer_box *b = box_of(40, 5, "one two three");
+    size_t pos;
+    str p = composer_paragraph(b, &pos);
+    composer_replace(b, 0, 0, 3, str_slice(p, 4, 3));
+    COMPOSER_EXPECT_VALUE(b, "two two three");
+    composer_drop(b);
+}
