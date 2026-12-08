@@ -1,0 +1,4 @@
+# The world components composer reads headers from (ORD-154).
+ix/base
+ix/tcell-types
+ix/uniseg

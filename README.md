@@ -1,25 +1,24 @@
 # composer
 
-> A library of [ordos](https://forgejo.romaine.life/ix/ix): ordos is its first consumer,
-> and what ordos needs decides a change here. Repositories outside ordos use it too, from
-> `forgejo.romaine.life/ix/composer`; what they need comes second.
+> A component of the [ix](https://forgejo.romaine.life/ix/ix) world, in C (ORD-129, ORD-171; the
+> Rust it was ported from is in this repository's history up to `6fe8ab8`).
 
 The message box shared by Nelson's terminal apps, gvoice-tui and at-claude: one place
 for the text, the cursor, wrapping and every editing key, so a change to how typing
 works reaches both. Work package:
 [APPS-67](https://openproject.home.romaine.life/wp/APPS-67).
 
-It is a Rust library with no terminal of its own, like fzt: an app passes it keys and
+It is a library with no terminal of its own, like fzt: an app passes it keys and
 pastes, and draws it where it wants.
 
 ## Keys
 
 | Key | Does |
 | --- | --- |
-| Enter | Returns `Send`; the app sends `Value()` and resets the box |
+| Enter | Returns `COMPOSER_SEND`; the app sends `composer_value` and resets the box |
 | Shift+Enter, Alt+Enter, Ctrl+J | New line (at-terminal sends Shift+Enter as Alt+Enter) |
 | Left, Right; Ctrl or Alt with them, Alt+B, Alt+F | A character; a word |
-| Up, Down | A row, keeping the column; past the first or last row, `Unhandled` |
+| Up, Down | A row, keeping the column; past the first or last row, `COMPOSER_UNHANDLED` |
 | Ctrl+Up, Ctrl+Down | The start of this line of the message or the one before; the next |
 | Home, End, Ctrl+A, Ctrl+E | The start or end of the row |
 | Backspace, Delete, Ctrl+H, Ctrl+D (Shift held too) | A character |
@@ -29,60 +28,76 @@ pastes, and draws it where it wants.
 | Shift with Left, Right, Up, Down, Home or End; with Ctrl+Left, Ctrl+Right, Ctrl+Up, Ctrl+Down | Select as the cursor moves; Shift+Up on the first row selects to the message's start, Shift+Down on the last to its end |
 | Ctrl+Shift+Home, Ctrl+Shift+End | Select to the message's start or end |
 
-Every other key comes back `Unhandled` for the app: Esc, Tab, PgUp and PgDn,
+Every other key comes back `COMPOSER_UNHANDLED` for the app: Esc, Tab, PgUp and PgDn,
 Ctrl+Home and Ctrl+End, Ctrl+C, other Alt keys. An app handles its own keys before
-giving the rest to the box. `Commands` lists the box's commands with their keys, for
-an app's command palette, and `Do` runs one.
+giving the rest to the box. `composer_commands` lists the box's commands with their keys,
+for an app's command palette, and `composer_do` runs one.
 
 ## Selecting
 
 A selection runs from where it started to the cursor. Typing, a paste, a new line,
 Backspace, Delete and every deleting key replace or take it, as one change that undo
 puts back. Left and Right without Shift end it at its start or end; any other move
-ends it where the cursor goes. `Draw` and `View` show it in `Styles.Selection` (unset,
-the message reversed), and `View` draws no cursor cell while it shows, since its edge
+ends it where the cursor goes. `composer_draw` and `composer_view` show it in the styles' `selection` (unset,
+the message reversed), and `composer_view` draws no cursor cell while it shows, since its edge
 is the cursor.
 
-The mouse is the app's to read: `Click` places the cursor and ends a selection,
-`Drag` with the button held selects from the click to a cell (a cell above or below
-the box scrolls it a row), and `SelectWord` and `SelectLine` are a double- and a
+The mouse is the app's to read: `composer_click` places the cursor and ends a selection,
+`composer_drag` with the button held selects from the click to a cell (a cell above or below
+the box scrolls it a row), and `composer_select_word` and `composer_select_line` are a double- and a
 triple-click, the word (or run of spaces, or atom) and the line of the message under
-it. The box has no clipboard: `Selection` is the selected text for the app to copy,
-`Cut` takes it out as one change and gives it back, `SelectAll` and
-`ClearSelection` set it, and `Selecting` says there is one.
+it. The box has no clipboard: `composer_selection` is the selected text for the app to
+copy, `composer_cut` takes it out as one change and gives it back, `composer_select_all` and
+`composer_clear_selection` set it, and `composer_selecting` says there is one.
 
 ## Using it
 
-```toml
-composer = { git = "https://forgejo.romaine.life/ix/composer", tag = "<this repo's newest tag>" }
-```
+One header, `composer.h`. Names carry the `composer_` prefix (`COMPOSER_` for constants). It
+uses [ix/base](https://forgejo.romaine.life/ix/base),
+[ix/tcell-types](https://forgejo.romaine.life/ix/tcell-types) and
+[ix/uniseg](https://forgejo.romaine.life/ix/uniseg) (the `uses` file), and compiles PCRE2 from
+its `outside.pin`.
 
-```rust
-let mut message = composer::MessageBox::new(6); // grows to 6 rows, then scrolls
-message.set_width(w); // columns it takes; text wraps one short, for the cursor
-match message.key(key, ch, mods) {
-    composer::Outcome::Send => send(message.value()),
-    composer::Outcome::Unhandled => { /* the app's own key */ }
-    composer::Outcome::Handled => {}
+```c
+#include "composer.h"
+
+struct composer_box *message = composer_new(alloc_heap(), 6); // grows to 6 rows, then scrolls
+composer_set_width(message, w); // columns it takes; text wraps one short, for the cursor
+switch (composer_key(message, ev.key, ev.ch, ev.mods)) {
+case COMPOSER_SEND: {
+    struct buf text;
+    buf_init(&text, alloc_heap());
+    composer_value(message, &text);
+    send(buf_str(&text));
+    buf_drop(&text);
+    composer_reset(message);
+    break;
 }
-message.insert(&pasted); // a paste, or text a command puts in, as one change
-message.draw(&mut screen, x, y, &styles, true); // on a screen, its cursor shown
-let view = message.view(&styles, true); // or as text
+case COMPOSER_UNHANDLED: /* the app's own key */ break;
+case COMPOSER_HANDLED: break;
+}
+composer_insert(message, pasted); // a paste, or text a command puts in, as one change
+composer_draw(message, &screen, x, y, &styles, true); // on a screen, its cursor shown
+composer_view(message, &styles, true, &view); // or as text
+composer_drop(message);
 ```
 
-`height` is the rows it takes, `top` the message's first row shown, `cursor` where
-its cursor is within them, `click` places the cursor at a cell, `position` and
-`set_position` give and set it as a line of the message and an offset, `paragraph` is
-the cursor's line, `replace` puts text in place of part of a line as one change, and
-`set_value` and `value` keep a draft.
+`composer_height` is the rows it takes, `composer_top` the message's first row shown,
+`composer_cursor` where its cursor is within them, `composer_click` places the cursor at a cell,
+`composer_position` and `composer_set_position` give and set it as a line of the message and an
+offset, `composer_paragraph` is the cursor's line, `composer_replace` puts text in place of part
+of a line as one change, and `composer_set_value` and `composer_value` keep a draft. A screen for
+`composer_draw` is a `struct composer_screen` of two callbacks, held first in the app's own
+screen, as tcell's `Screen` was a trait.
 
-`set_atoms(pattern)` makes each stretch of text the pattern matches an atom, one unit:
-the cursor steps over it and never stops inside it, Backspace and Delete take it
-whole, a deletion that would cut into it takes all of it, it wraps whole unless it is
-wider than a row, and it is drawn in `Styles`'s `atom`. Atoms are the message's text, so
-`value`, `set_value`, a paste and undo carry them with nothing else to keep. at-claude
-uses them for the objects picked from its menu
-([ATC-191](https://openproject.home.romaine.life/wp/ATC-191)).
+`composer_set_atoms(box, pattern, &err)` makes each stretch of text the pattern matches an atom,
+one unit: the cursor steps over it and never stops inside it, Backspace and Delete take it whole,
+a deletion that would cut into it takes all of it, it wraps whole unless it is wider than a row,
+and it is drawn in the styles' `atom`. Atoms are the message's text, so `composer_value`,
+`composer_set_value`, a paste and undo carry them with nothing else to keep. at-claude uses them
+for the objects picked from its menu
+([ATC-191](https://openproject.home.romaine.life/wp/ATC-191)). `composer_clear_atoms` takes them
+off.
 
 Text wraps at the places Unicode allows a line break, a word wider than a row is
 split, spaces stay at the end of the row they follow, and a character made of
@@ -93,28 +108,26 @@ reaches the terminal as a command or changes how the text around it shows.
 
 ## Testing
 
+The C suite (pipeline-templates `suites/c`) builds it with Ammon and runs `test/*.c`, the Rust's
+tests carried over one file each, under the sanitizers. By hand:
+
 ```bash
-cargo test
+ammon . --name ix/composer --with ix/base=<checkout> --with ix/tcell-types=<checkout> --with ix/uniseg=<checkout>
 ```
 
-The Go package's tests are carried over in `rust/src/tests/`.
+## Where the C differs from the Rust
 
-## Shipping
+- **The atom pattern is PCRE2's,** not Rust's regex: the box takes the pattern's text and compiles
+  it (`composer_set_atoms`, which fails on a pattern PCRE2 refuses), where the Rust took a
+  compiled `Regex`. It is matched as UTF-8 with Unicode properties (`PCRE2_UTF`, `PCRE2_UCP`), so
+  `\w`, `\d`, `\s` and `\b` are Unicode-aware as the Rust's were; syntax only one of the two
+  engines has (PCRE2's lookaround and backreferences) is a known difference. A search PCRE2 gives
+  up on (its match limit) ends that line's atoms there, where Rust's regex has no such limit.
+- **Text that isn't UTF-8** is kept with each byte that starts no valid sequence made U+FFFD, as
+  uniseg reads it; the Rust's `&str` could hold only valid UTF-8.
+- **Strings come back in a `struct buf` the caller passes** (`composer_value`, `composer_selection`,
+  `composer_cut`, `composer_view`), put on the end of what it holds.
 
-A library: the `release-module` topic tags each merge that changes the code, and a user takes
-the crate by that tag.
+## Licence
 
-## The conversion from Go
-
-`rust/` is composer converted from Go (ATT-95, part of ATT-52, the conversion of the house's
-Go to Rust), one file per Go file, with the same behaviour. The Go package went with
-[ORD-50](https://openproject.home.romaine.life/wp/ORD-50), once no Go program imported it;
-v0.1.8 is the last tag with it. `MessageBox` is Go's `Box` (a Rust `Box` would hide
-the standard one) and `Outcome` its `Result`; keys, modifiers and styles are tcell's,
-from [tcell-types](https://forgejo.romaine.life/ix/tcell-types); widths and line
-breaks come from the [uniseg](https://forgejo.romaine.life/ix/uniseg) crate.
-
-Where it differs from the Go, by design: `replace` given an offset inside a character takes
-it back to the character's start (Go cuts the character's bytes, which a Rust string can't
-hold), and the atom pattern is Rust's regex, whose `\w`, `\d`, `\s` and `\b` are
-Unicode-aware where Go's are ASCII (at-claude's pattern uses none of them).
+MIT (`LICENSE`).
