@@ -41,7 +41,7 @@ enum composer_outcome : uint8_t {
 struct composer_box;
 
 // An empty box that grows to max_rows rows and then scrolls (Go: New), its memory from a.
-[[nodiscard, gnu::returns_nonnull]] struct composer_box *composer_new(struct allocator *a, ptrdiff_t max_rows);
+[[nodiscard]] struct composer_box *composer_new(struct allocator *a, ptrdiff_t max_rows);
 // Gives back the box and everything it holds. A null box does nothing.
 void composer_drop(struct composer_box *b);
 
