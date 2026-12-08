@@ -13,7 +13,7 @@
 #include "tcell.h"
 
 // How many changes Undo goes back through.
-enum : size_t { COMPOSER_UNDO_LIMIT = 100 };
+enum : size_t { composer_undo_limit = 100 };
 
 // A place in the message: a line of it and a byte offset in that line.
 struct composer_place {

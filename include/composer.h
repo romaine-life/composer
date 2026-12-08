@@ -1,7 +1,8 @@
 // composer: the message box shared by Nelson's terminal apps, gvoice-tui and at-claude: the text,
 // the cursor, wrapping and every editing key, so a change to how typing works reaches both. It has
 // no terminal of its own: an app passes it keys and pastes, asks what to show, and draws it where
-// it wants, on a screen with composer_draw or as text with composer_view.
+// it wants, on a screen with composer_draw. It writes no escape codes: a terminal's are ix/tui's
+// (kb c-world-strangers-enforced).
 //
 // Keys, modifiers and styles are tcell's, from ix/tcell-types; widths and line breaks come from
 // ix/uniseg; an atom's pattern is PCRE2's (kb c-world-outside-code).
@@ -128,7 +129,7 @@ bool composer_do(struct composer_box *b, str name);
 // Makes each stretch of the message that pattern matches one unit, an atom: the cursor steps over
 // it whole and never stops inside it, Backspace and Delete take it whole, a deletion that would
 // cut into it takes all of it, it wraps to a row of its own rather than split (unless it is wider
-// than a row), and composer_draw and composer_view show it in the styles' atom. The text stays the
+// than a row), and composer_draw shows it in the styles' atom. The text stays the
 // message's own, so composer_value, composer_set_value, composer_insert, undo and a draft carry
 // atoms as text: whatever matches the pattern is one, however it got there.
 //
@@ -180,13 +181,12 @@ void composer_select_line(struct composer_box *b, ptrdiff_t x, ptrdiff_t y);
 
 // ---- Drawing (Go: draw.go) ----
 
-// How the box draws: the message, the placeholder shown while it is empty, and, in composer_view,
-// the cell under the cursor. The zero value is the default: every style tcell's default and no
-// placeholder text.
+// How the box draws: the message and the placeholder shown while it is empty; the cursor is the
+// screen's own. The zero value is the default: every style tcell's default and no placeholder
+// text.
 struct composer_styles {
     struct tcell_style text;
     struct tcell_style placeholder;
-    struct tcell_style cursor;
     struct tcell_style atom;      // how an atom is drawn; left unset, as the message is
     struct tcell_style selection; // how selected text is drawn; left unset, the message reversed
     str placeholder_text;         // shown while nothing is typed; "" shows none; borrowed
@@ -205,11 +205,6 @@ struct composer_screen {
 // tall, and with focused puts the terminal's cursor where the box's is.
 void composer_draw(struct composer_box *b, struct composer_screen *s, ptrdiff_t x, ptrdiff_t y,
                    const struct composer_styles *st, bool focused);
-// The box as text for a view built of strings (Bubble Tea's), put on the end of out:
-// composer_height rows, each composer_width columns, styled with ANSI escapes, selected text in
-// the styles' selection, and with focused the cell under the cursor drawn in the styles' cursor
-// while nothing is selected.
-void composer_view(struct composer_box *b, const struct composer_styles *st, bool focused, struct buf *out);
 // Puts the cursor at a cell of the box as shown, x and y from its top left, selecting nothing;
 // composer_drag from there selects.
 void composer_click(struct composer_box *b, ptrdiff_t x, ptrdiff_t y);

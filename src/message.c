@@ -318,13 +318,13 @@ void composer_save(struct composer_box *b, bool typed, char32_t r) {
         return;
     }
     message_history_push(b->a, &b->undo, message_snapshot(b));
-    if (b->undo.len > COMPOSER_UNDO_LIMIT) {
-        size_t extra = b->undo.len - COMPOSER_UNDO_LIMIT;
+    if (b->undo.len > composer_undo_limit) {
+        size_t extra = b->undo.len - composer_undo_limit;
         for (size_t i = 0; i < extra; i++) {
             message_snapshot_drop(b->a, &b->undo.items[i]);
         }
-        memmove(&b->undo.items[0], &b->undo.items[extra], COMPOSER_UNDO_LIMIT * sizeof b->undo.items[0]);
-        b->undo.len = COMPOSER_UNDO_LIMIT;
+        memmove(&b->undo.items[0], &b->undo.items[extra], composer_undo_limit * sizeof b->undo.items[0]);
+        b->undo.len = composer_undo_limit;
     }
     message_history_clear(b->a, &b->redo);
 }

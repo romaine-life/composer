@@ -124,4 +124,111 @@ static inline void row_text(const struct composer_cells *row, struct buf *out) {
     }
 }
 
+// A screen that keeps each cell drawn, its text and style, and where the cursor was put (-1, -1
+// when it wasn't).
+struct composer_fake_cell {
+    ptrdiff_t x, y;
+    char text[32];
+    struct tcell_style style;
+};
+
+struct composer_fake_screen {
+    struct composer_screen screen;
+    struct composer_fake_cell cells[256];
+    size_t len;
+    ptrdiff_t cursor_x, cursor_y;
+};
+
+static inline void fake_set_content(struct composer_screen *self, ptrdiff_t x, ptrdiff_t y, char32_t primary,
+                                    const char32_t *combining, size_t combining_count, struct tcell_style style) {
+    struct composer_fake_screen *s = (struct composer_fake_screen *)self;
+    size_t at = s->len;
+    for (size_t i = 0; i < s->len; i++) {
+        if (s->cells[i].x == x && s->cells[i].y == y) {
+            at = i;
+        }
+    }
+    if (at == s->len) {
+        if (s->len == sizeof s->cells / sizeof s->cells[0]) {
+            fault("the fake screen is full");
+        }
+        s->len++;
+    }
+    s->cells[at].x = x;
+    s->cells[at].y = y;
+    s->cells[at].style = style;
+    size_t n = 0;
+    char bytes[4];
+    for (size_t i = 0; i <= combining_count; i++) {
+        size_t len = composer_encode(i == 0 ? primary : combining[i - 1], bytes);
+        if (n + len >= sizeof s->cells[at].text) {
+            break;
+        }
+        memcpy(&s->cells[at].text[n], bytes, len);
+        n += len;
+    }
+    s->cells[at].text[n] = 0;
+}
+
+static inline void fake_show_cursor(struct composer_screen *self, ptrdiff_t x, ptrdiff_t y) {
+    struct composer_fake_screen *s = (struct composer_fake_screen *)self;
+    s->cursor_x = x;
+    s->cursor_y = y;
+}
+
+// An empty screen, with no cursor shown.
+static inline void fake_screen_init(struct composer_fake_screen *s) {
+    s->screen = (struct composer_screen){fake_set_content, fake_show_cursor};
+    s->len = 0;
+    s->cursor_x = -1;
+    s->cursor_y = -1;
+}
+
+static inline const struct composer_fake_cell *fake_at(const struct composer_fake_screen *s, ptrdiff_t x,
+                                                      ptrdiff_t y) {
+    for (size_t i = 0; i < s->len; i++) {
+        if (s->cells[i].x == x && s->cells[i].y == y) {
+            return &s->cells[i];
+        }
+    }
+    return nullptr;
+}
+
+// The text drawn at x, y, or nullptr for none.
+static inline const char *fake_cell(const struct composer_fake_screen *s, ptrdiff_t x, ptrdiff_t y) {
+    const struct composer_fake_cell *c = fake_at(s, x, y);
+    return c == nullptr ? nullptr : c->text;
+}
+
+// The style drawn at x, y; tcell's default where nothing was drawn (fake_cell says which).
+static inline struct tcell_style fake_style(const struct composer_fake_screen *s, ptrdiff_t x, ptrdiff_t y) {
+    const struct composer_fake_cell *c = fake_at(s, x, y);
+    return c == nullptr ? TCELL_STYLE_DEFAULT : c->style;
+}
+
+// Whether some cell shows text.
+static inline bool fake_shows(const struct composer_fake_screen *s, const char *text) {
+    for (size_t i = 0; i < s->len; i++) {
+        if (strcmp(s->cells[i].text, text) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Whether two screens were drawn the same: the same cells, in the same order and styles, and the
+// cursor in the same place.
+static inline bool fake_same(const struct composer_fake_screen *a, const struct composer_fake_screen *b) {
+    if (a->len != b->len || a->cursor_x != b->cursor_x || a->cursor_y != b->cursor_y) {
+        return false;
+    }
+    for (size_t i = 0; i < a->len; i++) {
+        const struct composer_fake_cell *p = &a->cells[i], *q = &b->cells[i];
+        if (p->x != q->x || p->y != q->y || strcmp(p->text, q->text) != 0 || !tcell_style_eq(p->style, q->style)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 #endif

@@ -1,4 +1,4 @@
-// Drawing the box on a screen or as text, and the mouse's place in it (Go: draw.go).
+// Drawing the box on a screen, and the mouse's place in it (Go: draw.go).
 #include "internal.h"
 
 #include "uniseg.h"
@@ -131,98 +131,6 @@ void composer_draw(struct composer_box *b, struct composer_screen *s, ptrdiff_t 
         composer_cursor(b, &row, &col);
         s->show_cursor(s, x + col, y + row);
     }
-}
-
-// The SGR codes for a colour, base 30 for the foreground and 40 for the background, each after a
-// ';'; none for the terminal's default.
-static void draw_color(tcell_color c, int64_t base, struct buf *out) {
-    if (c == TCELL_COLOR_DEFAULT || !tcell_color_valid(c)) {
-        return;
-    }
-    if (tcell_color_is_rgb(c)) {
-        int32_t r, g, b;
-        tcell_color_rgb(c, &r, &g, &b);
-        buf_format(out, ";%lld;2;%d;%d;%d", (long long)(base + 8), (int)r, (int)g, (int)b);
-        return;
-    }
-    int64_t n = (int64_t)(c - TCELL_COLOR_VALID);
-    if (n < 8) {
-        buf_format(out, ";%lld", (long long)(base + n));
-    } else if (n < 16) {
-        buf_format(out, ";%lld", (long long)(base + 60 + n - 8));
-    } else {
-        buf_format(out, ";%lld;5;%lld", (long long)(base + 8), (long long)n);
-    }
-}
-
-// The ANSI escape that starts drawing in style.
-static void draw_sgr(struct tcell_style style, struct buf *out) {
-    tcell_color fg, bg;
-    tcell_attr attrs;
-    tcell_style_decompose(style, &fg, &bg, &attrs);
-    static const struct {
-        tcell_attr mask;
-        char code;
-    } codes[] = {
-        {TCELL_ATTR_BOLD, '1'},    {TCELL_ATTR_DIM, '2'},     {TCELL_ATTR_ITALIC, '3'},
-        {TCELL_ATTR_UNDERLINE, '4'}, {TCELL_ATTR_BLINK, '5'}, {TCELL_ATTR_REVERSE, '7'},
-        {TCELL_ATTR_STRIKE_THROUGH, '9'},
-    };
-    buf_put(out, STR("\x1b[0"));
-    for (size_t i = 0; i < sizeof codes / sizeof codes[0]; i++) {
-        if ((attrs & codes[i].mask) != 0) {
-            buf_put_byte(out, ';');
-            buf_put_byte(out, codes[i].code);
-        }
-    }
-    draw_color(fg, 30, out);
-    draw_color(bg, 40, out);
-    buf_put_byte(out, 'm');
-}
-
-static void draw_spaces(struct buf *out, ptrdiff_t n) {
-    for (ptrdiff_t i = 0; i < n; i++) {
-        buf_put_byte(out, ' ');
-    }
-}
-
-void composer_view(struct composer_box *b, const struct composer_styles *st, bool focused, struct buf *out) {
-    ptrdiff_t crow = -1, ccol = -1;
-    // While text is selected its edge is the cursor, so no cell of its own is drawn for it beside
-    // the selection.
-    if (focused && !composer_selected(b)) {
-        composer_cursor(b, &crow, &ccol);
-    }
-    struct composer_shown shown;
-    composer_shown(b, st, &shown);
-    for (size_t r = 0; r < shown.len; r++) {
-        ptrdiff_t i = (ptrdiff_t)r;
-        if (i > 0) {
-            buf_put_byte(out, '\n');
-        }
-        ptrdiff_t col = 0;
-        for (size_t k = 0; k < shown.rows[r].len; k++) {
-            struct composer_cell c = shown.rows[r].items[k];
-            struct tcell_style style = c.style;
-            if (i == crow && (ptrdiff_t)c.col == ccol) {
-                style = st->cursor;
-            }
-            draw_sgr(style, out);
-            buf_put(out, c.text);
-            col = (ptrdiff_t)(c.col + c.width);
-        }
-        if (i == crow && ccol >= col) {
-            draw_sgr(st->text, out);
-            draw_spaces(out, ccol - col);
-            draw_sgr(st->cursor, out);
-            buf_put_byte(out, ' ');
-            col = ccol + 1;
-        }
-        draw_sgr(st->text, out);
-        draw_spaces(out, (ptrdiff_t)b->width - col);
-        buf_put(out, STR("\x1b[0m"));
-    }
-    composer_shown_drop(b->a, &shown);
 }
 
 void composer_click(struct composer_box *b, ptrdiff_t x, ptrdiff_t y) {

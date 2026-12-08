@@ -107,8 +107,9 @@ TEST(the_layout_follows_every_change) {
         {"type after reset", step_type_after_reset, true},
     };
     struct composer_styles st = {.atom = tcell_style_bold(TCELL_STYLE_DEFAULT, true)};
-    struct buf before, text, value, view, want_view;
-    struct buf *bufs[] = {&before, &text, &value, &view, &want_view};
+    struct buf text, value;
+    struct buf *bufs[] = {&text, &value};
+    struct composer_fake_screen before, drawn, want_drawn;
     for (size_t i = 0; i < sizeof bufs / sizeof bufs[0]; i++) {
         buf_init(bufs[i], alloc_heap());
     }
@@ -117,7 +118,8 @@ TEST(the_layout_follows_every_change) {
             buf_clear(bufs[i]);
         }
         printf("  step: %s\n", steps[s].name);
-        composer_view(b, &st, true, &before); // Lays it out, so a stale layout would be kept.
+        fake_screen_init(&before);
+        composer_draw(b, &before.screen, 0, 0, &st, true); // Lays it out, so a stale layout would be kept.
         composer_value(b, &text);
         steps[s].step(b);
         composer_value(b, &value);
@@ -147,11 +149,13 @@ TEST(the_layout_follows_every_change) {
         composer_cursor(fresh, &want_row, &want_col);
         LAYOUT_EXPECT(row == want_row);
         LAYOUT_EXPECT(col == want_col);
-        composer_view(b, &st, true, &view);
-        composer_view(fresh, &st, true, &want_view);
-        LAYOUT_EXPECT(str_eq(text_of(&view), text_of(&want_view)));
-        // A view that didn't change proves nothing.
-        LAYOUT_EXPECT(!str_eq(text_of(&view), text_of(&before)));
+        fake_screen_init(&drawn);
+        fake_screen_init(&want_drawn);
+        composer_draw(b, &drawn.screen, 0, 0, &st, true);
+        composer_draw(fresh, &want_drawn.screen, 0, 0, &st, true);
+        LAYOUT_EXPECT(fake_same(&drawn, &want_drawn));
+        // A drawing that didn't change proves nothing.
+        LAYOUT_EXPECT(!fake_same(&drawn, &before));
         composer_drop(fresh);
     }
     for (size_t i = 0; i < sizeof bufs / sizeof bufs[0]; i++) {

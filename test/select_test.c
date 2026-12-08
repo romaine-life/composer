@@ -231,24 +231,23 @@ TEST(shift_selection_steps_over_an_atom) {
     composer_drop(b);
 }
 
-TEST(the_selection_is_drawn_and_hides_the_cursor_cell) {
-    struct composer_styles st = {
-        .cursor = tcell_style_reverse(TCELL_STYLE_DEFAULT, true),
-        .selection = tcell_style_background(TCELL_STYLE_DEFAULT, TCELL_COLOR_NAVY),
-    };
+TEST(the_selection_is_drawn) {
+    struct composer_styles st = {.selection = tcell_style_background(TCELL_STYLE_DEFAULT, TCELL_COLOR_NAVY)};
     struct composer_box *b = box_of(10, 3, "abc");
     press(b, TCELL_KEY_LEFT, shift);
-    struct buf v;
-    buf_init(&v, alloc_heap());
-    composer_view(b, &st, true, &v);
-    EXPECT(str_starts_with(text_of(&v), STR("\x1b[0ma\x1b[0mb\x1b[0;44mc\x1b[0m")));
-    // No cursor cell drawn beside the selection.
-    EXPECT_EQ(str_find(text_of(&v), STR("\x1b[0;7m")), v.len);
+    struct composer_fake_screen s;
+    fake_screen_init(&s);
+    composer_draw(b, &s.screen, 0, 0, &st, true);
+    EXPECT(tcell_style_eq(fake_style(&s, 0, 0), TCELL_STYLE_DEFAULT));
+    EXPECT(tcell_style_eq(fake_style(&s, 1, 0), TCELL_STYLE_DEFAULT));
+    EXPECT_CSTR_EQ(fake_cell(&s, 2, 0), "c");
+    EXPECT(tcell_style_eq(fake_style(&s, 2, 0), st.selection));
+    EXPECT(tcell_style_eq(fake_style(&s, 3, 0), TCELL_STYLE_DEFAULT)); // nothing selected past it
+    EXPECT_EQ(s.cursor_x, 2);                                          // the cursor at the selection's edge
     // Unset, the selection is the message reversed.
-    buf_clear(&v);
-    composer_view(b, &(struct composer_styles){}, false, &v);
-    EXPECT(str_find(text_of(&v), STR("\x1b[0;7mc")) < v.len);
-    buf_drop(&v);
+    fake_screen_init(&s);
+    composer_draw(b, &s.screen, 0, 0, &(struct composer_styles){}, false);
+    EXPECT(tcell_style_eq(fake_style(&s, 2, 0), tcell_style_reverse(TCELL_STYLE_DEFAULT, true)));
     composer_drop(b);
 }
 
@@ -258,20 +257,16 @@ TEST(a_selected_line_break_shows) {
     composer_set_position(b, 0, 1);
     press(b, TCELL_KEY_DOWN, shift);
     press(b, TCELL_KEY_DOWN, shift);
-    struct buf v;
-    buf_init(&v, alloc_heap());
-    composer_view(b, &st, false, &v);
-    str rest = text_of(&v);
-    str rows[3];
-    for (size_t i = 0; i < 3; i++) {
-        size_t end = str_find(rest, STR("\n"));
-        rows[i] = str_slice(rest, 0, end);
-        rest = end < rest.len ? str_slice(rest, end + 1, rest.len) : (str){"", 0};
-    }
-    EXPECT(str_starts_with(rows[0], STR("\x1b[0ma\x1b[0;44m ")));
-    EXPECT(str_starts_with(rows[1], STR("\x1b[0;44m ")));
+    struct composer_fake_screen s;
+    fake_screen_init(&s);
+    composer_draw(b, &s.screen, 0, 0, &st, false);
+    EXPECT_CSTR_EQ(fake_cell(&s, 0, 0), "a");
+    EXPECT(tcell_style_eq(fake_style(&s, 0, 0), TCELL_STYLE_DEFAULT));
+    EXPECT(tcell_style_eq(fake_style(&s, 1, 0), st.selection)); // a's line break
+    EXPECT(tcell_style_eq(fake_style(&s, 0, 1), st.selection)); // the empty line's
     // The end is in the last line, at Down's column: its b, and no break after it.
-    EXPECT(str_starts_with(rows[2], STR("\x1b[0;44mb\x1b[0m ")));
-    buf_drop(&v);
+    EXPECT_CSTR_EQ(fake_cell(&s, 0, 2), "b");
+    EXPECT(tcell_style_eq(fake_style(&s, 0, 2), st.selection));
+    EXPECT(tcell_style_eq(fake_style(&s, 1, 2), TCELL_STYLE_DEFAULT));
     composer_drop(b);
 }

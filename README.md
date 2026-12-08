@@ -38,9 +38,8 @@ for an app's command palette, and `composer_do` runs one.
 A selection runs from where it started to the cursor. Typing, a paste, a new line,
 Backspace, Delete and every deleting key replace or take it, as one change that undo
 puts back. Left and Right without Shift end it at its start or end; any other move
-ends it where the cursor goes. `composer_draw` and `composer_view` show it in the styles' `selection` (unset,
-the message reversed), and `composer_view` draws no cursor cell while it shows, since its edge
-is the cursor.
+ends it where the cursor goes. `composer_draw` shows it in the styles' `selection` (unset,
+the message reversed), with the cursor at its edge.
 
 The mouse is the app's to read: `composer_click` places the cursor and ends a selection,
 `composer_drag` with the button held selects from the click to a cell (a cell above or below
@@ -78,7 +77,6 @@ case COMPOSER_HANDLED: break;
 }
 composer_insert(message, pasted); // a paste, or text a command puts in, as one change
 composer_draw(message, &screen, x, y, &styles, true); // on a screen, its cursor shown
-composer_view(message, &styles, true, &view); // or as text
 composer_drop(message);
 ```
 
@@ -126,7 +124,12 @@ ammon . --name ix/composer --with ix/base=<checkout> --with ix/tcell-types=<chec
 - **Text that isn't UTF-8** is kept with each byte that starts no valid sequence made U+FFFD, as
   uniseg reads it; the Rust's `&str` could hold only valid UTF-8.
 - **Strings come back in a `struct buf` the caller passes** (`composer_value`, `composer_selection`,
-  `composer_cut`, `composer_view`), put on the end of what it holds.
+  `composer_cut`), put on the end of what it holds.
+- **No view as text.** The Rust's `view` wrote the box as a string styled with ANSI escapes, with
+  a cell drawn in the styles' `cursor` for the cursor. In the C world only ix/tui writes escape
+  codes (kb c-world-strangers-enforced), so the box draws only on a screen (`composer_draw`, whose
+  cursor is the screen's own), and `Styles::cursor` goes with `view`. at-claude, the one caller of
+  `view` (its `composer_rows`), draws through `composer_draw` on ix/tui in its port (ORD-171).
 
 ## Licence
 

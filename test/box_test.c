@@ -33,7 +33,7 @@ TEST(insert_keeps_line_breaks_and_drops_controls) {
     // The paste ends with U+202E, the right-to-left override, written as its bytes so the source
     // itself holds no bidirectional control.
     static const char paste[] = {'o', 'n', 'e', '\r', '\n', 't', 'w', 'o', '\r', 't', 'h', 'r', 'e', 'e',
-                                 '\t', 'f', 'o', 'u', 'r', '\x1b', '[', '3', '1', 'm', '\x07', '\xe2', '\x80', '\xae'};
+                                 '\t', 'f', 'o', 'u', 'r', '\x1f', '[', '3', '1', 'm', '\x07', '\xe2', '\x80', '\xae'};
     composer_insert(b, (str){paste, sizeof paste});
     COMPOSER_EXPECT_VALUE(b, "one\ntwo\nthree    four[31m");
     EXPECT(composer_undo(b));
@@ -179,12 +179,10 @@ TEST(grows_to_max_rows_then_scrolls) {
     press(b, TCELL_KEY_UP, TCELL_MOD_NONE);
     composer_cursor(b, &row, &col);
     EXPECT_EQ(row, 0); // after scrolling up
-    struct buf v;
-    buf_init(&v, alloc_heap());
-    composer_view(b, &(struct composer_styles){}, false, &v);
-    str view = text_of(&v);
-    EXPECT(str_find(view, STR("2")) < view.len && str_find(view, STR("4")) == view.len);
-    buf_drop(&v);
+    struct composer_fake_screen s;
+    fake_screen_init(&s);
+    composer_draw(b, &s.screen, 0, 0, &(struct composer_styles){}, false);
+    EXPECT(fake_shows(&s, "2") && !fake_shows(&s, "4"));
     composer_drop(b);
     struct composer_box *empty = composer_new(alloc_heap(), 3);
     EXPECT_EQ(composer_height(empty), 1); // an empty box takes one row
@@ -213,123 +211,55 @@ TEST(keys_the_box_leaves_to_the_app) {
     composer_drop(b);
 }
 
-// The view's text without its escapes.
-static void stripped(str s, struct buf *out) {
-    for (size_t i = 0; i < s.len; i++) {
-        if (s.ptr[i] == '\x1b') {
-            while (i < s.len && s.ptr[i] != 'm') {
-                i++;
-            }
-            continue;
-        }
-        buf_put_byte(out, s.ptr[i]);
-    }
-}
-
-TEST(view_pads_rows_and_draws_the_cursor) {
+TEST(draw_shows_the_placeholder_pads_rows_and_puts_the_cursor) {
     struct composer_styles st = {
-        .cursor = tcell_style_reverse(TCELL_STYLE_DEFAULT, true),
         .placeholder = tcell_style_dim(TCELL_STYLE_DEFAULT, true),
         .placeholder_text = STR("Message"),
     };
     struct composer_box *b = box_of(10, 3, "");
-    struct buf v;
-    buf_init(&v, alloc_heap());
-    composer_view(b, &st, true, &v);
-    // The placeholder with the cursor on its first letter.
-    EXPECT(str_find(text_of(&v), STR("\x1b[0;7mM\x1b[0;2me")) < v.len);
+    struct composer_fake_screen s;
+    fake_screen_init(&s);
+    composer_draw(b, &s.screen, 0, 0, &st, true);
+    // The placeholder, with the cursor on its first letter.
+    EXPECT_CSTR_EQ(fake_cell(&s, 0, 0), "M");
+    EXPECT_CSTR_EQ(fake_cell(&s, 1, 0), "e");
+    EXPECT(tcell_style_eq(fake_style(&s, 1, 0), st.placeholder));
+    EXPECT_EQ(s.cursor_x, 0);
+    EXPECT_EQ(s.cursor_y, 0);
     composer_set_value(b, STR("hi"));
-    buf_clear(&v);
-    composer_view(b, &st, true, &v);
-    EXPECT(str_starts_with(text_of(&v), STR("\x1b[0mh\x1b[0mi\x1b[0m\x1b[0;7m \x1b[0m       \x1b[0m")));
-    struct buf plain;
-    buf_init(&plain, alloc_heap());
-    stripped(text_of(&v), &plain);
-    size_t spaces = 0;
-    for (size_t i = 0; i < plain.len; i++) {
-        spaces += plain.ptr[i] == ' ';
+    fake_screen_init(&s);
+    composer_draw(b, &s.screen, 0, 0, &st, true);
+    EXPECT_CSTR_EQ(fake_cell(&s, 0, 0), "h");
+    EXPECT_CSTR_EQ(fake_cell(&s, 1, 0), "i");
+    for (ptrdiff_t x = 2; x < 10; x++) {
+        EXPECT_CSTR_EQ(fake_cell(&s, x, 0), " "); // the row padded to the width
     }
-    EXPECT_EQ(spaces, 8); // the row padded to the width
-    buf_drop(&plain);
-    buf_drop(&v);
+    EXPECT(fake_cell(&s, 10, 0) == nullptr);
+    EXPECT_EQ(s.cursor_x, 2);
+    EXPECT_EQ(s.cursor_y, 0);
     composer_drop(b);
 }
 
-TEST(view_uses_colors) {
+TEST(draw_uses_the_styles) {
     struct composer_box *b = box_of(10, 3, "x");
     struct composer_styles st = {
         .text = tcell_style_background(tcell_style_foreground(TCELL_STYLE_DEFAULT, tcell_palette_color(240)),
                                        TCELL_COLOR_NAVY),
     };
-    struct buf v;
-    buf_init(&v, alloc_heap());
-    composer_view(b, &st, false, &v);
-    EXPECT(str_find(text_of(&v), STR("\x1b[0;38;5;240;44mx")) < v.len);
-    buf_drop(&v);
+    struct composer_fake_screen s;
+    fake_screen_init(&s);
+    composer_draw(b, &s.screen, 0, 0, &st, false);
+    EXPECT_CSTR_EQ(fake_cell(&s, 0, 0), "x");
+    EXPECT(tcell_style_eq(fake_style(&s, 0, 0), st.text));
+    EXPECT(tcell_style_eq(fake_style(&s, 5, 0), st.text)); // the padding too
+    EXPECT_EQ(s.cursor_x, -1);                             // not focused: no cursor
     composer_drop(b);
-}
-
-// A screen that keeps each cell's text and where the cursor was put.
-struct composer_fake_screen {
-    struct composer_screen screen;
-    struct {
-        ptrdiff_t x, y;
-        char text[32];
-    } cells[64];
-    size_t len;
-    ptrdiff_t cursor_x, cursor_y;
-};
-
-static void fake_set_content(struct composer_screen *self, ptrdiff_t x, ptrdiff_t y, char32_t primary,
-                             const char32_t *combining, size_t combining_count, struct tcell_style style) {
-    (void)style;
-    struct composer_fake_screen *s = (struct composer_fake_screen *)self;
-    size_t at = s->len;
-    for (size_t i = 0; i < s->len; i++) {
-        if (s->cells[i].x == x && s->cells[i].y == y) {
-            at = i;
-        }
-    }
-    if (at == s->len) {
-        if (s->len == sizeof s->cells / sizeof s->cells[0]) {
-            fault("the fake screen is full");
-        }
-        s->len++;
-    }
-    s->cells[at].x = x;
-    s->cells[at].y = y;
-    size_t n = 0;
-    char bytes[4];
-    for (size_t i = 0; i <= combining_count; i++) {
-        size_t len = composer_encode(i == 0 ? primary : combining[i - 1], bytes);
-        if (n + len >= sizeof s->cells[at].text) {
-            break;
-        }
-        memcpy(&s->cells[at].text[n], bytes, len);
-        n += len;
-    }
-    s->cells[at].text[n] = 0;
-}
-
-static void fake_show_cursor(struct composer_screen *self, ptrdiff_t x, ptrdiff_t y) {
-    struct composer_fake_screen *s = (struct composer_fake_screen *)self;
-    s->cursor_x = x;
-    s->cursor_y = y;
-}
-
-// The text drawn at x, y, or nullptr for none.
-static const char *fake_cell(const struct composer_fake_screen *s, ptrdiff_t x, ptrdiff_t y) {
-    for (size_t i = 0; i < s->len; i++) {
-        if (s->cells[i].x == x && s->cells[i].y == y) {
-            return s->cells[i].text;
-        }
-    }
-    return nullptr;
 }
 
 TEST(draw_places_text_and_the_cursor) {
     struct composer_box *b = box_of(5, 3, "ab👍🏽");
-    struct composer_fake_screen s = {.screen = {fake_set_content, fake_show_cursor}};
+    struct composer_fake_screen s;
+    fake_screen_init(&s);
     composer_draw(b, &s.screen, 2, 7, &(struct composer_styles){}, true);
     EXPECT_CSTR_EQ(fake_cell(&s, 2, 7), "a");
     EXPECT_CSTR_EQ(fake_cell(&s, 4, 7), "👍🏽");
