@@ -30,7 +30,11 @@ TEST(new_line_keys) {
 
 TEST(insert_keeps_line_breaks_and_drops_controls) {
     struct composer_box *b = composer_new(alloc_heap(), 5);
-    composer_insert(b, STR("one\r\ntwo\rthree\tfour\x1b[31m\x07‮"));
+    // The paste ends with U+202E, the right-to-left override, written as its bytes so the source
+    // itself holds no bidirectional control.
+    static const char paste[] = {'o', 'n', 'e', '\r', '\n', 't', 'w', 'o', '\r', 't', 'h', 'r', 'e', 'e',
+                                 '\t', 'f', 'o', 'u', 'r', '\x1b', '[', '3', '1', 'm', '\x07', '\xe2', '\x80', '\xae'};
+    composer_insert(b, (str){paste, sizeof paste});
     COMPOSER_EXPECT_VALUE(b, "one\ntwo\nthree    four[31m");
     EXPECT(composer_undo(b));
     EXPECT(composer_empty(b)); // a paste is one change
@@ -190,17 +194,17 @@ TEST(grows_to_max_rows_then_scrolls) {
 TEST(keys_the_box_leaves_to_the_app) {
     struct composer_box *b = box_of(20, 5, "text");
     static const struct {
-        tcell_key k;
         char32_t r;
+        tcell_key k;
         tcell_mod m;
     } keys[] = {
-        {TCELL_KEY_ESCAPE, 0, TCELL_MOD_NONE}, // Esc
-        {TCELL_KEY_TAB, 0, TCELL_MOD_NONE},    // Tab
-        {TCELL_KEY_PG_UP, 0, TCELL_MOD_NONE},  // PgUp
-        {TCELL_KEY_CTRL_C, 0, TCELL_MOD_CTRL}, // Ctrl+C
-        {TCELL_KEY_HOME, 0, TCELL_MOD_CTRL},   // Ctrl+Home
-        {TCELL_KEY_END, 0, TCELL_MOD_CTRL},    // Ctrl+End
-        {TCELL_KEY_RUNE, U'x', TCELL_MOD_ALT}, // Alt+x
+        {0, TCELL_KEY_ESCAPE, TCELL_MOD_NONE}, // Esc
+        {0, TCELL_KEY_TAB, TCELL_MOD_NONE},    // Tab
+        {0, TCELL_KEY_PG_UP, TCELL_MOD_NONE},  // PgUp
+        {0, TCELL_KEY_CTRL_C, TCELL_MOD_CTRL}, // Ctrl+C
+        {0, TCELL_KEY_HOME, TCELL_MOD_CTRL},   // Ctrl+Home
+        {0, TCELL_KEY_END, TCELL_MOD_CTRL},    // Ctrl+End
+        {U'x', TCELL_KEY_RUNE, TCELL_MOD_ALT}, // Alt+x
     };
     for (size_t i = 0; i < sizeof keys / sizeof keys[0]; i++) {
         EXPECT_EQ(composer_key(b, keys[i].k, keys[i].r, keys[i].m), COMPOSER_UNHANDLED);
@@ -276,24 +280,6 @@ struct composer_fake_screen {
     ptrdiff_t cursor_x, cursor_y;
 };
 
-static void fake_put(char *text, size_t *n, char32_t r) {
-    if (r < 0x80) {
-        text[(*n)++] = (char)r;
-    } else if (r < 0x800) {
-        text[(*n)++] = (char)(0xc0 | r >> 6);
-        text[(*n)++] = (char)(0x80 | (r & 0x3f));
-    } else if (r < 0x10000) {
-        text[(*n)++] = (char)(0xe0 | r >> 12);
-        text[(*n)++] = (char)(0x80 | (r >> 6 & 0x3f));
-        text[(*n)++] = (char)(0x80 | (r & 0x3f));
-    } else {
-        text[(*n)++] = (char)(0xf0 | r >> 18);
-        text[(*n)++] = (char)(0x80 | (r >> 12 & 0x3f));
-        text[(*n)++] = (char)(0x80 | (r >> 6 & 0x3f));
-        text[(*n)++] = (char)(0x80 | (r & 0x3f));
-    }
-}
-
 static void fake_set_content(struct composer_screen *self, ptrdiff_t x, ptrdiff_t y, char32_t primary,
                              const char32_t *combining, size_t combining_count, struct tcell_style style) {
     (void)style;
@@ -313,9 +299,14 @@ static void fake_set_content(struct composer_screen *self, ptrdiff_t x, ptrdiff_
     s->cells[at].x = x;
     s->cells[at].y = y;
     size_t n = 0;
-    fake_put(s->cells[at].text, &n, primary);
-    for (size_t i = 0; i < combining_count && n + 4 < sizeof s->cells[at].text; i++) {
-        fake_put(s->cells[at].text, &n, combining[i]);
+    char bytes[4];
+    for (size_t i = 0; i <= combining_count; i++) {
+        size_t len = composer_encode(i == 0 ? primary : combining[i - 1], bytes);
+        if (n + len >= sizeof s->cells[at].text) {
+            break;
+        }
+        memcpy(&s->cells[at].text[n], bytes, len);
+        n += len;
     }
     s->cells[at].text[n] = 0;
 }

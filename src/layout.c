@@ -55,7 +55,7 @@ static void layout_wrap(struct allocator *a, struct composer_layout *l, size_t p
     size_t at = 0; // The first atom not yet behind off: off only grows.
     while (rest.len > 0) {
         struct uniseg_step st = uniseg_step(rest, state);
-        size_t gw = (size_t)(st.boundaries >> UNISEG_SHIFT_WIDTH);
+        size_t gw = composer_step_width(st.boundaries);
         char32_t r = composer_first_char(st.cluster);
         while (col + gw > w && !composer_is_space(r) && off > start) {
             if (brk_set && brk > start) {
@@ -75,7 +75,7 @@ static void layout_wrap(struct allocator *a, struct composer_layout *l, size_t p
             at++;
         }
         bool inside = at < atoms->len && atoms->items[at].start < off;
-        if (!inside && (st.boundaries & UNISEG_MASK_LINE) == UNISEG_LINE_CAN_BREAK) {
+        if (!inside && composer_can_break(st.boundaries)) {
             brk_set = true;
             brk = off;
             brk_col = col;
@@ -145,7 +145,7 @@ size_t composer_at(const struct composer_box *b, const struct composer_layout *l
     size_t off = r.start;
     while (rest.len > 0) {
         struct uniseg_step st = uniseg_step(rest, state);
-        c += (ptrdiff_t)(st.boundaries >> UNISEG_SHIFT_WIDTH);
+        c += (ptrdiff_t)composer_step_width(st.boundaries);
         off += st.cluster.len;
         if (c > col || (off == r.end && !last)) {
             break;

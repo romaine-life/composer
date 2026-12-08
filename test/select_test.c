@@ -2,7 +2,7 @@
 #include "composer_test.h"
 
 static const tcell_mod shift = TCELL_MOD_SHIFT;
-static const tcell_mod ctrl_shift = TCELL_MOD_SHIFT | TCELL_MOD_CTRL;
+static const tcell_mod ctrl_shift = (tcell_mod)((uint32_t)TCELL_MOD_SHIFT | (uint32_t)TCELL_MOD_CTRL);
 
 TEST(shift_arrows_select) {
     struct composer_box *b = box_of(40, 5, "hello world");

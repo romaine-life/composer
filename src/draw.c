@@ -23,7 +23,7 @@ static void draw_cells(struct allocator *a, str s, size_t w, struct tcell_style 
     int64_t state = -1;
     while (s.len > 0) {
         struct uniseg_step st = uniseg_step(s, state);
-        size_t gw = (size_t)(st.boundaries >> UNISEG_SHIFT_WIDTH);
+        size_t gw = composer_step_width(st.boundaries);
         s = st.rest;
         state = st.state;
         size_t at = off;

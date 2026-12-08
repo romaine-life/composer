@@ -137,6 +137,11 @@ size_t composer_decode(str s, size_t i, char32_t *r);
 // The first and last characters of s, U+FFFD when it is empty.
 char32_t composer_first_char(str s);
 char32_t composer_last_char(str s);
+// r, a Unicode scalar value, as UTF-8 in out: its length.
+size_t composer_encode(char32_t r, char out[static 4]);
+// A grapheme's width, and whether a line may break after it, from uniseg_step's boundaries.
+size_t composer_step_width(int32_t boundaries);
+bool composer_can_break(int32_t boundaries);
 // r is White_Space, as Rust's char::is_whitespace.
 bool composer_is_space(char32_t r);
 // A character may be in a message: not a control character, nor one of the bidirectional controls

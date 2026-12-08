@@ -1,8 +1,9 @@
 // Keys and the moves and deletions they make (Go: keys.go).
 #include "internal.h"
 
+// m holds modifier o.
 static bool keys_has(tcell_mod m, tcell_mod o) {
-    return (m & o) != 0;
+    return ((uint32_t)(uint16_t)m & (uint32_t)(uint16_t)o) != 0;
 }
 
 void composer_left(struct composer_box *b) {
@@ -213,22 +214,7 @@ static enum composer_outcome keys_rune(struct composer_box *b, char32_t r, tcell
         return COMPOSER_UNHANDLED;
     }
     char bytes[4];
-    size_t n = 0;
-    if (r < 0x80) {
-        bytes[n++] = (char)r;
-    } else if (r < 0x800) {
-        bytes[n++] = (char)(0xc0 | r >> 6);
-        bytes[n++] = (char)(0x80 | (r & 0x3f));
-    } else if (r < 0x10000) {
-        bytes[n++] = (char)(0xe0 | r >> 12);
-        bytes[n++] = (char)(0x80 | (r >> 6 & 0x3f));
-        bytes[n++] = (char)(0x80 | (r & 0x3f));
-    } else {
-        bytes[n++] = (char)(0xf0 | r >> 18);
-        bytes[n++] = (char)(0x80 | (r >> 12 & 0x3f));
-        bytes[n++] = (char)(0x80 | (r >> 6 & 0x3f));
-        bytes[n++] = (char)(0x80 | (r & 0x3f));
-    }
+    size_t n = composer_encode(r, bytes);
     str s = {bytes, n};
     if (composer_replace_selection(b)) {
         // What is typed in place of a selection is one change with it, and more typing joins it.
@@ -307,14 +293,14 @@ static enum composer_outcome keys_up_down(struct composer_box *b, ptrdiff_t d, b
 }
 
 enum composer_outcome composer_key(struct composer_box *b, tcell_key k, char32_t r, tcell_mod m) {
-    bool word = keys_has(m, TCELL_MOD_CTRL | TCELL_MOD_ALT);
+    bool word = keys_has(m, TCELL_MOD_CTRL) || keys_has(m, TCELL_MOD_ALT);
     bool shift = keys_has(m, TCELL_MOD_SHIFT);
     bool ctrl = keys_has(m, TCELL_MOD_CTRL);
     switch (k) {
     case TCELL_KEY_RUNE:
         return keys_rune(b, r, m);
     case TCELL_KEY_ENTER:
-        if (keys_has(m, TCELL_MOD_SHIFT | TCELL_MOD_ALT)) {
+        if (keys_has(m, TCELL_MOD_SHIFT) || keys_has(m, TCELL_MOD_ALT)) {
             return composer_run(b, COMPOSER_NEW_LINE);
         }
         return COMPOSER_SEND;
