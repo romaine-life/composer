@@ -6,6 +6,8 @@
 //
 // Keys, modifiers and styles are tcell's, from ix/tcell-types; widths and line breaks come from
 // ix/uniseg; an atom's pattern is PCRE2's (kb c-world-outside-code).
+// A box is used from one thread at a time, its reading functions too: an atom search writes the
+// pattern's match data.
 //
 //     struct composer_box *message = composer_new(alloc_heap(), 6); // grows to 6 rows, then scrolls
 //     composer_set_width(message, w); // columns it takes; text wraps one short, for the cursor
