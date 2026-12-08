@@ -1,4 +1,7 @@
-# The world components composer reads headers from (ORD-154).
+# What composer uses (ORD-154): a world component as <owner/repo>, an outside library by its name
+# on the world's list (ix/ix release/outside.pin). No versions.
 ix/base
+ix/pcre2-world
 ix/tcell-types
 ix/uniseg
+pcre2

@@ -54,8 +54,9 @@ copy, `composer_cut` takes it out as one change and gives it back, `composer_sel
 One header, `composer.h`. Names carry the `composer_` prefix (`COMPOSER_` for constants). It
 uses [ix/base](https://forgejo.romaine.life/ix/base),
 [ix/tcell-types](https://forgejo.romaine.life/ix/tcell-types) and
-[ix/uniseg](https://forgejo.romaine.life/ix/uniseg) (the `uses` file), and compiles PCRE2 from
-its `outside.pin`.
+[ix/uniseg](https://forgejo.romaine.life/ix/uniseg) and
+[ix/pcre2-world](https://forgejo.romaine.life/ix/pcre2-world), and PCRE2 by its name on the world's
+list (the `uses` file). PCRE2's memory comes from the box's allocator, through ix/pcre2-world.
 
 ```c
 #include "composer.h"

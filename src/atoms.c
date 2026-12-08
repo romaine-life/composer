@@ -1,16 +1,17 @@
 // Atoms: stretches of the message kept whole (Go: atoms.go). The pattern is PCRE2's (kb
 // c-world-outside-code: PCRE2 is the world's regex), matched as UTF-8 with Unicode properties, so
-// \w, \d, \s and \b are Unicode-aware as the Rust regex's were.
+// \w, \d, \s and \b are Unicode-aware as the Rust regex's were. PCRE2's memory for it (the compiled
+// pattern, the match's room, its heap frames) comes from the box's allocator, through ix/pcre2-world
+// (kb c-world-memory-model).
 #include "internal.h"
 
-#define PCRE2_CODE_UNIT_WIDTH 8
-#define PCRE2_STATIC
-#include <pcre2.h>
+#include <pcre2_world.h>
 
 struct composer_pattern {
-    struct buf text;          // the pattern as it was given
-    pcre2_code *code;         // compiled, once
-    pcre2_match_data *match;  // the one match's room, for every search with it
+    struct buf text;                // the pattern as it was given
+    pcre2_general_context *memory;  // PCRE2's allocation, over the box's allocator
+    pcre2_code *code;               // compiled, once
+    pcre2_match_data *match;        // the one match's room, for every search with it
 };
 
 void composer_pattern_drop(struct allocator *a, struct composer_pattern *p) {
@@ -20,6 +21,7 @@ void composer_pattern_drop(struct allocator *a, struct composer_pattern *p) {
     buf_drop(&p->text);
     pcre2_match_data_free(p->match);
     pcre2_code_free(p->code);
+    pcre2_general_context_free(p->memory);
     ALLOC_DROP(a, p, 1);
 }
 
@@ -34,9 +36,16 @@ static void atoms_changed(struct composer_box *b) {
 STATUS enum status composer_set_atoms(struct composer_box *b, str pattern, struct error *err) {
     int code = 0;
     PCRE2_SIZE at = 0;
+    pcre2_general_context *memory = pcre2_world_context(b->a);
+    pcre2_compile_context *compiling = pcre2_compile_context_create(memory);
+    if (compiling == nullptr) {
+        fault("composer: no memory to compile the atom pattern");
+    }
     pcre2_code *compiled = pcre2_compile((PCRE2_SPTR)(pattern.len == 0 ? "" : pattern.ptr), pattern.len,
-                                         PCRE2_UTF | PCRE2_UCP | PCRE2_MATCH_INVALID_UTF, &code, &at, nullptr);
+                                         PCRE2_UTF | PCRE2_UCP | PCRE2_MATCH_INVALID_UTF, &code, &at, compiling);
+    pcre2_compile_context_free(compiling);
     if (compiled == nullptr) {
+        pcre2_general_context_free(memory);
         PCRE2_UCHAR message[256];
         if (pcre2_get_error_message(code, message, sizeof message) < 0) {
             message[0] = 0;
@@ -44,12 +53,12 @@ STATUS enum status composer_set_atoms(struct composer_box *b, str pattern, struc
         error_set(err, "the atom pattern doesn't compile at byte %zu: %s", (size_t)at, (const char *)message);
         return status_failed;
     }
-    pcre2_match_data *match = pcre2_match_data_create_from_pattern(compiled, nullptr);
+    pcre2_match_data *match = pcre2_match_data_create_from_pattern(compiled, nullptr); // the pattern's memory
     if (match == nullptr) {
         fault("composer: no memory for the atom pattern's match");
     }
     struct composer_pattern *p = ALLOC(b->a, struct composer_pattern, 1);
-    *p = (struct composer_pattern){.code = compiled, .match = match};
+    *p = (struct composer_pattern){.memory = memory, .code = compiled, .match = match};
     buf_init(&p->text, b->a);
     buf_put(&p->text, pattern);
     composer_pattern_drop(b->a, b->atom);
