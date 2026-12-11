@@ -40,11 +40,11 @@ TEST(the_cursor_is_never_placed_inside_an_atom) {
 }
 
 TEST(a_word_deletion_takes_an_atom_whole) {
-    struct composer_box *b = atom_box(40, "see ⟦at-claude.side-panel⟧");
+    struct composer_box *b = atom_box(40, "see ⟦claude-harness.side-panel⟧");
     press(b, TCELL_KEY_CTRL_W, TCELL_MOD_NONE);
     COMPOSER_EXPECT_VALUE(b, "see "); // Ctrl+W
     composer_drop(b);
-    b = atom_box(40, "see ⟦at-claude.side-panel⟧ now");
+    b = atom_box(40, "see ⟦claude-harness.side-panel⟧ now");
     composer_set_position(b, 0, len_of("see "));
     press(b, TCELL_KEY_CTRL_K, TCELL_MOD_NONE);
     COMPOSER_EXPECT_VALUE(b, "see "); // Ctrl+K
@@ -53,14 +53,14 @@ TEST(a_word_deletion_takes_an_atom_whole) {
 
 TEST(an_atom_wraps_whole) {
     // Without atoms the hyphen is a place to break.
-    struct composer_box *b = atom_box(30, "abcdefghij ⟦at-claude.side-panel⟧");
+    struct composer_box *b = atom_box(30, "abcdefghij ⟦claude-harness.side-panel⟧");
     EXPECT_EQ(composer_rows(b), 2);
     struct composer_shown shown;
     composer_shown(b, &(struct composer_styles){}, &shown);
     struct buf second;
     buf_init(&second, alloc_heap());
     row_text(&shown.rows[1], &second);
-    EXPECT_STR_EQ(text_of(&second), STR("⟦at-claude.side-panel⟧")); // the second row, the atom whole
+    EXPECT_STR_EQ(text_of(&second), STR("⟦claude-harness.side-panel⟧")); // the second row, the atom whole
     buf_drop(&second);
     composer_shown_drop(b->a, &shown);
     composer_drop(b);
