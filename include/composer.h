@@ -1,8 +1,8 @@
-// composer: the message box shared by Nelson's terminal apps, gvoice-tui and at-claude: the text,
-// the cursor, wrapping and every editing key, so a change to how typing works reaches both. It has
-// no terminal of its own: an app passes it keys and pastes, asks what to show, and draws it where
-// it wants, on a screen with composer_draw. It writes no escape codes: a terminal's are ix/tui's
-// (kb c-world-strangers-enforced).
+// composer: the message box shared by Nelson's terminal apps, gvoice-tui and claude-harness: the
+// text, the cursor, wrapping and every editing key, so a change to how typing works reaches both.
+// It has no terminal of its own: an app passes it keys and pastes, asks what to show, and draws it
+// where it wants, on a screen with composer_draw. It writes no escape codes: a terminal's are
+// ix/tui's (kb c-world-strangers-enforced).
 //
 // Keys, modifiers and styles are tcell's, from ix/tcell-types; widths and line breaks come from
 // ix/uniseg; an atom's pattern is PCRE2's (kb c-world-outside-code).
@@ -135,10 +135,11 @@ bool composer_do(struct composer_box *b, str name);
 // message's own, so composer_value, composer_set_value, composer_insert, undo and a draft carry
 // atoms as text: whatever matches the pattern is one, however it got there.
 //
-// The pattern is the app's: at-claude marks the objects picked from its menu (ATC-191). It should
-// match nothing that typing next to an atom extends, such as a delimited form. It is PCRE2's,
-// matched as UTF-8 with Unicode properties, so \w, \d, \s and \b are Unicode-aware as the Rust
-// regex's were. A pattern PCRE2 can't compile fails with err set, and the box keeps what it had.
+// The pattern is the app's: claude-harness marks the objects picked from its menu (ATC-191). It
+// should match nothing that typing next to an atom extends, such as a delimited form. It is
+// PCRE2's, matched as UTF-8 with Unicode properties, so \w, \d, \s and \b are Unicode-aware as the
+// Rust regex's were. A pattern PCRE2 can't compile fails with err set, and the box keeps what it
+// had.
 STATUS enum status composer_set_atoms(struct composer_box *b, str pattern, struct error *err);
 // No atoms: what composer_set_atoms set is taken off.
 void composer_clear_atoms(struct composer_box *b);

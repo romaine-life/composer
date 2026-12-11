@@ -3,7 +3,7 @@
 > A component of the [ix](https://forgejo.romaine.life/ix/ix) world, in C (ORD-129, ORD-171; the
 > Rust it was ported from is in this repository's history up to `6fe8ab8`).
 
-The message box shared by Nelson's terminal apps, gvoice-tui and at-claude: one place
+The message box shared by Nelson's terminal apps, gvoice-tui and claude-harness: one place
 for the text, the cursor, wrapping and every editing key, so a change to how typing
 works reaches both. Work package:
 [APPS-67](https://openproject.home.romaine.life/wp/APPS-67).
@@ -93,8 +93,8 @@ screen, as tcell's `Screen` was a trait.
 one unit: the cursor steps over it and never stops inside it, Backspace and Delete take it whole,
 a deletion that would cut into it takes all of it, it wraps whole unless it is wider than a row,
 and it is drawn in the styles' `atom`. Atoms are the message's text, so `composer_value`,
-`composer_set_value`, a paste and undo carry them with nothing else to keep. at-claude uses them
-for the objects picked from its menu
+`composer_set_value`, a paste and undo carry them with nothing else to keep. claude-harness uses
+them for the objects picked from its menu
 ([ATC-191](https://openproject.home.romaine.life/wp/ATC-191)). `composer_clear_atoms` takes them
 off.
 
@@ -129,8 +129,8 @@ ammon . --name ix/composer --with ix/base=<checkout> --with ix/tcell-types=<chec
 - **No view as text.** The Rust's `view` wrote the box as a string styled with ANSI escapes, with
   a cell drawn in the styles' `cursor` for the cursor. In the C world only ix/tui writes escape
   codes (kb c-world-strangers-enforced), so the box draws only on a screen (`composer_draw`, whose
-  cursor is the screen's own), and `Styles::cursor` goes with `view`. at-claude, the one caller of
-  `view` (its `composer_rows`), draws through `composer_draw` on ix/tui in its port (ORD-171).
+  cursor is the screen's own), and `Styles::cursor` goes with `view`. claude-harness, the one caller
+  of `view` (its `composer_rows`), draws through `composer_draw` on ix/tui in its port (ORD-171).
 
 ## Licence
 
