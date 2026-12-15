@@ -107,11 +107,12 @@ reaches the terminal as a command or changes how the text around it shows.
 
 ## Testing
 
-The C suite (pipeline-templates `suites/c`) builds it with Ammon and runs `test/*.c`, the Rust's
-tests carried over one file each, under the sanitizers. By hand:
+The C suite (pipeline-templates `suites/c`) builds it with anvil/builder and runs `test/*.c`, the
+Rust's tests carried over one file each, under the sanitizers. By hand, in an
+ix/ix checkout (its ix.md, §8.1):
 
 ```bash
-ammon . --name ix/composer --with ix/base=<checkout> --with ix/tcell-types=<checkout> --with ix/uniseg=<checkout>
+bootstrap test ix/composer=<this checkout>
 ```
 
 ## Where the C differs from the Rust

@@ -3,7 +3,7 @@
 #ifndef COMPOSER_TEST_H
 #define COMPOSER_TEST_H
 
-#include <ammon_test.h>
+#include <test_harness.h>
 
 #include <string.h>
 
