@@ -1,4 +1,5 @@
 // The box and its editing (Go: box.go).
+#include "base/utf8.h"
 #include "internal.h"
 
 #include <string.h>
@@ -313,7 +314,7 @@ void composer_insert_clean(struct composer_box *b, str s) {
 }
 
 void composer_save(struct composer_box *b, bool typed, char32_t r) {
-    bool join = typed && b->typing && !(composer_is_space(r) && !composer_is_space(b->last_typed));
+    bool join = typed && b->typing && !(utf8_is_space(r) && !utf8_is_space(b->last_typed));
     b->typing = typed;
     b->last_typed = r;
     if (join) {

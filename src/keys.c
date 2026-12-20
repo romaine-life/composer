@@ -1,4 +1,5 @@
 // Keys and the moves and deletions they make (Go: keys.go).
+#include "base/utf8.h"
 #include "internal.h"
 
 // m holds modifier o.
@@ -358,13 +359,13 @@ enum composer_outcome composer_key(struct composer_box *b, tcell_key k, char32_t
 
 size_t composer_word_start(str s, size_t i) {
     while (i > 0) {
-        if (!composer_is_space(composer_last_char(composer_sub(s, 0, i)))) {
+        if (!utf8_is_space(composer_last_char(composer_sub(s, 0, i)))) {
             break;
         }
         i = composer_before(s, i);
     }
     while (i > 0) {
-        if (composer_is_space(composer_last_char(composer_sub(s, 0, i)))) {
+        if (utf8_is_space(composer_last_char(composer_sub(s, 0, i)))) {
             break;
         }
         i = composer_before(s, i);
@@ -374,13 +375,13 @@ size_t composer_word_start(str s, size_t i) {
 
 size_t composer_word_end(str s, size_t i) {
     while (i < s.len) {
-        if (!composer_is_space(composer_first_char(composer_sub(s, i, s.len)))) {
+        if (!utf8_is_space(composer_first_char(composer_sub(s, i, s.len)))) {
             break;
         }
         i = composer_after(s, i);
     }
     while (i < s.len) {
-        if (composer_is_space(composer_first_char(composer_sub(s, i, s.len)))) {
+        if (utf8_is_space(composer_first_char(composer_sub(s, i, s.len)))) {
             break;
         }
         i = composer_after(s, i);

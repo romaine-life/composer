@@ -1,4 +1,5 @@
 // Selecting text with Shift and the mouse (Go: select.go).
+#include "base/utf8.h"
 #include "internal.h"
 
 // p comes before q.
@@ -145,15 +146,15 @@ void composer_select_word(struct composer_box *b, ptrdiff_t x, ptrdiff_t y) {
     if (to == p.len && to > 0) {
         from = composer_before(p, to);
     }
-    bool space = composer_is_space(composer_first_char(composer_sub(p, from, p.len)));
+    bool space = utf8_is_space(composer_first_char(composer_sub(p, from, p.len)));
     while (from > 0) {
-        if (composer_is_space(composer_last_char(composer_sub(p, 0, from))) != space) {
+        if (utf8_is_space(composer_last_char(composer_sub(p, 0, from))) != space) {
             break;
         }
         from = composer_before(p, from);
     }
     while (to < p.len) {
-        if (composer_is_space(composer_first_char(composer_sub(p, to, p.len))) != space) {
+        if (utf8_is_space(composer_first_char(composer_sub(p, to, p.len))) != space) {
             break;
         }
         to = composer_after(p, to);

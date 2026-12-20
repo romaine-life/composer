@@ -1,4 +1,5 @@
 // Wrapping the message into rows, and where the cursor is in them (Go: layout.go).
+#include "base/utf8.h"
 #include "internal.h"
 
 #include "uniseg.h"
@@ -57,7 +58,7 @@ static void layout_wrap(struct allocator *a, struct composer_layout *l, size_t p
         struct uniseg_step st = uniseg_step(rest, state);
         size_t gw = composer_step_width(st.boundaries);
         char32_t r = composer_first_char(st.cluster);
-        while (col + gw > w && !composer_is_space(r) && off > start) {
+        while (col + gw > w && !utf8_is_space(r) && off > start) {
             if (brk_set && brk > start) {
                 layout_row_push(a, l, (struct composer_row){para, start, brk});
                 start = brk;

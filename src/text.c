@@ -121,11 +121,6 @@ bool composer_can_break(int32_t boundaries) {
     return ((uint32_t)boundaries & (uint32_t)UNISEG_MASK_LINE) == (uint32_t)UNISEG_LINE_CAN_BREAK;
 }
 
-bool composer_is_space(char32_t r) {
-    return (r >= 0x09 && r <= 0x0d) || r == 0x20 || r == 0x85 || r == 0xa0 || r == 0x1680 ||
-           (r >= 0x2000 && r <= 0x200a) || r == 0x2028 || r == 0x2029 || r == 0x202f || r == 0x205f || r == 0x3000;
-}
-
 bool composer_kept(char32_t r) {
     bool control = r < 0x20 || (r >= 0x7f && r <= 0x9f);
     return !control && !(r >= 0x202a && r <= 0x202e) && !(r >= 0x2066 && r <= 0x2069);

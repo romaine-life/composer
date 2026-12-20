@@ -142,8 +142,6 @@ size_t composer_encode(char32_t r, char out[static 4]);
 // A grapheme's width, and whether a line may break after it, from uniseg_step's boundaries.
 size_t composer_step_width(int32_t boundaries);
 bool composer_can_break(int32_t boundaries);
-// r is White_Space, as Rust's char::is_whitespace.
-bool composer_is_space(char32_t r);
 // A character may be in a message: not a control character, nor one of the bidirectional controls
 // that would reorder how the text around it is shown.
 bool composer_kept(char32_t r);
