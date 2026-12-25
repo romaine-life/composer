@@ -23,12 +23,19 @@ static void draw_cells(struct allocator *a, str s, size_t w, struct tcell_style 
     int64_t state = -1;
     while (s.len > 0) {
         struct uniseg_step st = uniseg_step(s, state);
-        size_t gw = composer_step_width(st.boundaries);
+        size_t gw = composer_step_width(st.cluster, st.boundaries);
         s = st.rest;
         state = st.state;
         size_t at = off;
         off += st.cluster.len;
         if (gw == 0) {
+            continue;
+        }
+        if (st.cluster.len == 1 && st.cluster.ptr[0] == '\t') { // as spaces, up to the box's edge
+            for (size_t i = 0; i < gw && col < w; i++, col++) {
+                composer_cells_push(a, out,
+                                    (struct composer_cell){.text = STR(" "), .col = col, .width = 1, .style = style, .off = at});
+            }
             continue;
         }
         if (col + gw > w) {

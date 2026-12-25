@@ -56,7 +56,7 @@ static void layout_wrap(struct allocator *a, struct composer_layout *l, size_t p
     size_t at = 0; // The first atom not yet behind off: off only grows.
     while (rest.len > 0) {
         struct uniseg_step st = uniseg_step(rest, state);
-        size_t gw = composer_step_width(st.boundaries);
+        size_t gw = composer_step_width(st.cluster, st.boundaries);
         char32_t r = composer_first_char(st.cluster);
         while (col + gw > w && !utf8_is_space(r) && off > start) {
             if (brk_set && brk > start) {
@@ -130,7 +130,15 @@ size_t composer_cursor_row(const struct composer_box *b, const struct composer_l
 }
 
 size_t composer_column(const struct composer_box *b, struct composer_row r) {
-    size_t w = uniseg_string_width(composer_sub(composer_para(b, r.para), r.start, b->pos));
+    size_t w = 0;
+    int64_t state = -1;
+    str rest = composer_sub(composer_para(b, r.para), r.start, b->pos);
+    while (rest.len > 0) {
+        struct uniseg_step st = uniseg_step(rest, state);
+        w += composer_step_width(st.cluster, st.boundaries);
+        rest = st.rest;
+        state = st.state;
+    }
     size_t tw = composer_text_width(b);
     return w < tw ? w : tw;
 }
@@ -146,7 +154,7 @@ size_t composer_at(const struct composer_box *b, const struct composer_layout *l
     size_t off = r.start;
     while (rest.len > 0) {
         struct uniseg_step st = uniseg_step(rest, state);
-        c += (ptrdiff_t)composer_step_width(st.boundaries);
+        c += (ptrdiff_t)composer_step_width(st.cluster, st.boundaries);
         off += st.cluster.len;
         if (c > col || (off == r.end && !last)) {
             break;

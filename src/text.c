@@ -4,9 +4,6 @@
 
 #include "uniseg.h"
 
-// What a tab becomes, as Bubble Tea's textarea made it.
-#define TEXT_TAB_SPACES "    "
-
 str composer_sub(str s, size_t from, size_t to) {
     if (from > to || to > s.len) {
         fault("composer: bytes %zu to %zu of a line %zu bytes long", from, to, s.len);
@@ -113,7 +110,10 @@ size_t composer_encode(char32_t r, char out[static 4]) {
     return 4;
 }
 
-size_t composer_step_width(int32_t boundaries) {
+size_t composer_step_width(str cluster, int32_t boundaries) {
+    if (cluster.len == 1 && cluster.ptr[0] == '\t') {
+        return COMPOSER_TAB_WIDTH;
+    }
     return (uint32_t)boundaries >> (uint32_t)UNISEG_SHIFT_WIDTH;
 }
 
@@ -137,7 +137,7 @@ void composer_clean(str s, struct buf *out) {
             continue;
         }
         if (c == '\t') {
-            buf_put(out, STR(TEXT_TAB_SPACES));
+            buf_put_byte(out, '\t');
             i++;
             continue;
         }
