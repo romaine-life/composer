@@ -101,7 +101,8 @@ off.
 Text wraps at the places Unicode allows a line break, a word wider than a row is
 split, spaces stay at the end of the row they follow, and a character made of
 several code points (an emoji with its skin tone) is never split. What is typed or
-pasted keeps its line breaks; a tab becomes four spaces, and other control characters
+pasted keeps its line breaks; a tab stays a tab, one character
+to the cursor and drawn as four spaces, and other control characters
 and the bidirectional controls that reorder text are dropped, so nothing in it
 reaches the terminal as a command or changes how the text around it shows.
 

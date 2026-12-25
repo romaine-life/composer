@@ -69,7 +69,7 @@ void composer_set_value(struct composer_box *b, str s);
 void composer_reset(struct composer_box *b);
 
 // Puts text in at the cursor as one change, as a paste or a picked command does, in place of the
-// selection when there is one. Line breaks stay; a tab becomes spaces and other control characters
+// selection when there is one. Line breaks and tabs stay, a tab drawn as four spaces; other control characters
 // are dropped, so nothing typed or pasted can reach the terminal as a command.
 void composer_insert(struct composer_box *b, str s);
 // Puts text in place of bytes start to end of a line of the message, as one change, with the

@@ -140,13 +140,15 @@ char32_t composer_last_char(str s);
 // r, a Unicode scalar value, as UTF-8 in out: its length.
 size_t composer_encode(char32_t r, char out[static 4]);
 // A grapheme's width, and whether a line may break after it, from uniseg_step's boundaries.
-size_t composer_step_width(int32_t boundaries);
+size_t composer_step_width(str cluster, int32_t boundaries);
+// The columns a tab takes: it stays a tab in the message, and is drawn as so many spaces.
+enum : size_t { COMPOSER_TAB_WIDTH = 4 };
 bool composer_can_break(int32_t boundaries);
 // A character may be in a message: not a control character, nor one of the bidirectional controls
 // that would reorder how the text around it is shown.
 bool composer_kept(char32_t r);
 // Puts text made safe to keep and draw on the end of out: "\r\n" and "\r" become "\n", a tab
-// becomes spaces, other control characters go, and invalid UTF-8 becomes U+FFFD.
+// stays, other control characters go, and invalid UTF-8 becomes U+FFFD.
 void composer_clean(str s, struct buf *out);
 // The start of the character offset i falls in.
 size_t composer_floor_char(str s, size_t i);
