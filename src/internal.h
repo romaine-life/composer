@@ -148,7 +148,7 @@ bool composer_can_break(int32_t boundaries);
 // that would reorder how the text around it is shown.
 bool composer_kept(char32_t r);
 // Puts text made safe to keep and draw on the end of out: "\r\n" and "\r" become "\n", a tab
-// becomes spaces, other control characters go, and invalid UTF-8 becomes U+FFFD.
+// stays, other control characters go, and invalid UTF-8 becomes U+FFFD.
 void composer_clean(str s, struct buf *out);
 // The start of the character offset i falls in.
 size_t composer_floor_char(str s, size_t i);
