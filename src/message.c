@@ -352,6 +352,19 @@ bool composer_redo(struct composer_box *b) {
     return true;
 }
 
+void composer_offer(struct composer_box *b, str s) {
+    struct buf clean;
+    buf_init(&clean, b->a);
+    composer_clean(s, &clean);
+    if (clean.len > 0) {
+        struct composer_snapshot now = message_snapshot(b);
+        composer_insert_clean(b, buf_str(&clean));
+        message_history_push(b->a, &b->redo, message_snapshot(b));
+        message_restore(b, now);
+    }
+    buf_drop(&clean);
+}
+
 void composer_changed(struct composer_box *b) {
     b->pos = composer_snap(b, composer_para(b, b->line), b->pos);
     b->goal = -1;
