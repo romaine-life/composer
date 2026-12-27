@@ -109,11 +109,11 @@ reaches the terminal as a command or changes how the text around it shows.
 ## Testing
 
 The C suite (pipeline-templates `suites/c`) builds it with ix/builder and runs `test/*.c`, the
-Rust's tests carried over one file each, under the sanitizers. By hand, in an
-ix/ix checkout (its ix.md, §8.1):
+Rust's tests carried over one file each, under the sanitizers. By hand, from a pushed
+branch:
 
 ```bash
-bootstrap test ix/composer=<this checkout>
+genesis part ix/composer:<branch>
 ```
 
 ## Where the C differs from the Rust
