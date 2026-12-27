@@ -93,6 +93,9 @@ void composer_move_to_end(struct composer_box *b);
 bool composer_undo(struct composer_box *b);
 // Puts back what composer_undo took. It says whether there was anything.
 bool composer_redo(struct composer_box *b);
+// Makes the message with text in at the cursor what composer_redo puts back next, before all that was undone; the message
+// itself stays as it is. For text typed elsewhere in an app that may have been meant for the message.
+void composer_offer(struct composer_box *b, str s);
 
 // ---- Keys (Go: keys.go) ----
 
